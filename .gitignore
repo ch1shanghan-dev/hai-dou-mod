@@ -1,0 +1,13 @@
+# 文档、资料与工作台：仅本地保留，不提交 GitHub
+docs/
+README.md
+DEVELOPMENT_GUIDELINES.md
+assets/lol-sample/
+tools/
+web/
+海斗符文-工作台.html
+
+# 编辑器与系统
+.grok-desktop/
+.DS_Store
+Thumbs.db
