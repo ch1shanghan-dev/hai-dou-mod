@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>海斗符文 · 资料与效果</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="title">海斗符文 <span>资料与效果</span></div>
+  <div class="tabs">
+    <button class="tab active" data-tab="hex">海克斯 <em id="hexCount">0</em></button>
+    <button class="tab" data-tab="city">城邦 <em id="cityCount">0</em></button>
+  </div>
+  <div class="top-right">
+    <button class="mini" id="btnExport" title="导出填写结果">导出</button>
+    <button class="mini" id="btnImport" title="导入填写结果">导入</button>
+    <input type="file" id="importFile" accept="application/json" hidden>
+  </div>
+</header>
+
+<section class="pane" id="pane-hex">
+  <div class="bar">
+    <input type="search" id="hexQ" placeholder="搜索名称、ID、描述">
+    <div class="filters" id="hexRarity">
+      <button class="f active" data-v="all">全部</button>
+      <button class="f" data-v="silver">白银</button>
+      <button class="f" data-v="gold">黄金</button>
+      <button class="f" data-v="prismatic">棱彩</button>
+    </div>
+    <div class="filters" id="hexSide">
+      <button class="f active" data-v="all">全部</button>
+      <button class="f" data-v="player">玩家</button>
+      <button class="f" data-v="enemy">敌方</button>
+      <button class="f" data-v="forge">锻造</button>
+    </div>
+    <span class="count" id="hexShown"></span>
+  </div>
+  <div class="list" id="hexList"></div>
+</section>
+
+<section class="pane" id="pane-city" hidden>
+  <div class="bar">
+    <input type="search" id="cityQ" placeholder="搜索城邦">
+    <button class="mini" id="btnAddCity">+ 新增</button>
+    <span class="count" id="cityShown"></span>
+  </div>
+  <div class="list" id="cityList"></div>
+</section>
+
+<div class="mask" id="mask"></div>
+<aside class="drawer" id="drawer">
+  <div class="dhead">
+    <div><div class="dkicker" id="dkicker"></div><div class="dtitle" id="dtitle"></div></div>
+    <button class="x" id="dx">✕</button>
+  </div>
+  <div class="dbody" id="dbody"></div>
+  <div class="dfoot"><button class="mini" id="dcancel">取消</button><button class="primary" id="dsave">保存</button></div>
+</aside>
+<div class="toast" id="toast"></div>
+
+<script src="catalog-data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
