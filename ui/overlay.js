@@ -7,7 +7,7 @@
 
 import { RARITY_META } from "../core/pool.js";
 
-const FONT_TITLE = 'yuanli, xinwei, "STLiti", "LiSu", "STKaiti", kaiti, serif';
+const FONT_TITLE = '"WDH MaShan", yuanli, xinwei, "STKaiti", kaiti, serif';
 const FONT_BODY = '"Noto Serif SC", "Source Han Serif SC", "Songti SC", simsun, serif';
 const FONT_UI = '"Microsoft YaHei", "PingFang SC", system-ui, sans-serif';
 
@@ -37,6 +37,26 @@ export function createOverlay({ doc, win, assetBase, logger }) {
   let resizeBound = null;
 
   const url = (p) => (assetBase || "") + p;
+
+  // 内置标题字体（马善政毛笔楷书，OFL），随扩展打包，不依赖玩家系统装没装。
+  let fontReady = false;
+  function ensureFont() {
+    if (fontReady) return;
+    fontReady = true;
+    try {
+      const style = doc.createElement("style");
+      style.setAttribute("data-wdh-font", "");
+      style.textContent =
+        '@font-face{font-family:"WDH MaShan";' +
+        `src:url("${url("assets/fonts/mashanzheng.woff2")}") format("woff2");` +
+        "font-weight:400;font-style:normal;font-display:swap;}";
+      (doc.head || doc.documentElement).appendChild(style);
+      if (doc.fonts && doc.fonts.load) doc.fonts.load('24px "WDH MaShan"', "符文").catch(() => {});
+    } catch (e) {
+      logger.warn("字体注入失败", e);
+    }
+  }
+  ensureFont();
 
   // ---------- 徽章 ----------
   function ensureBadgeHost() {
@@ -218,56 +238,35 @@ export function createOverlay({ doc, win, assetBase, logger }) {
     const innerW = m.cardW - padX * 2;
     const innerH = m.cardH - padTop - padBottom;
 
-    const labelH = Math.round(clamp(m.cardW * 0.085, 14, 24));
-    const nameH = Math.round(clamp(m.cardH * 0.155, 34, 64));
-    const nameFont = Math.round(clamp(m.cardW * 0.1, 15, 34));
+    // 版式对齐社官方海克斯卡：上部大图标，中部名称，下部说明；稀有度只由卡框颜色体现。
+    const iconBox = Math.round(Math.min(innerW * 0.86, m.cardH * 0.34));
+    const iconTop = padTop + Math.round(m.cardH * 0.055);
+    const nameTop = iconTop + iconBox + Math.round(m.cardH * 0.045);
+    const nameH = Math.round(clamp(m.cardH * 0.11, 26, 56));
+    const nameFont = Math.round(clamp(m.cardW * 0.108, 15, 34));
     const descFont = Math.round(clamp(m.cardW * 0.056, 10, 17));
-    const iconSize = Math.round(Math.min(m.cardW * 0.44, m.cardH * 0.2));
 
-    const label = div(doc, `◆ ${meta.label}`);
-    set(label, {
-      position: "absolute",
-      left: `${padX}px`,
-      top: `${padTop}px`,
-      width: `${innerW}px`,
-      height: `${labelH}px`,
-      "line-height": `${labelH}px`,
-      "font-family": FONT_UI,
-      "font-size": `${Math.round(clamp(m.cardW * 0.045, 10, 15))}px`,
-      "letter-spacing": "2px",
-      "text-align": "center",
-      color: meta.color,
-      "text-shadow": `0 0 10px ${meta.color}88`,
-      "z-index": "2",
-      "white-space": "nowrap",
-      overflow: "hidden"
-    });
-    card.appendChild(label);
-
-    // 图标位：暂时用稀有度色 + 首字占位，后续换成真实图标（同一位置直接换 <img>）。
-    const iconTop = padTop + labelH + Math.round(m.cardH * 0.022);
+    // 图标位：data-wdh-icon，后续直接把内容替换成 <img src=...>，尺寸与位置不用动。
     const icon = div(doc, String(hex.name || "?").slice(0, 1));
+    icon.setAttribute("data-wdh-icon", hex.id);
     set(icon, {
       position: "absolute",
-      left: `${Math.round((m.cardW - iconSize) / 2)}px`,
+      left: `${Math.round((m.cardW - iconBox) / 2)}px`,
       top: `${iconTop}px`,
-      width: `${iconSize}px`,
-      height: `${iconSize}px`,
-      "line-height": `${iconSize}px`,
+      width: `${iconBox}px`,
+      height: `${iconBox}px`,
+      "line-height": `${iconBox}px`,
       "text-align": "center",
       "font-family": FONT_TITLE,
-      "font-size": `${Math.round(iconSize * 0.52)}px`,
+      "font-size": `${Math.round(iconBox * 0.66)}px`,
       color: meta.color,
-      background: `radial-gradient(circle at 50% 42%, ${meta.color}26, rgba(8,12,20,0.7) 72%)`,
-      border: `1px solid ${meta.color}66`,
-      "border-radius": "50%",
-      "box-shadow": `inset 0 0 18px ${meta.color}33, 0 0 12px ${meta.color}22`,
+      background: `radial-gradient(circle at 50% 46%, ${meta.color}1f, transparent 68%)`,
+      "text-shadow": `0 0 26px ${meta.color}88, 0 4px 18px rgba(0,0,0,0.9)`,
       "z-index": "2",
       overflow: "hidden"
     });
     card.appendChild(icon);
 
-    const nameTop = iconTop + iconSize + Math.round(m.cardH * 0.024);
     const name = div(doc, hex.name || "");
     set(name, {
       position: "absolute",
@@ -275,34 +274,22 @@ export function createOverlay({ doc, win, assetBase, logger }) {
       top: `${nameTop}px`,
       width: `${innerW}px`,
       height: `${nameH}px`,
-      "line-height": `${Math.round(nameFont * 1.3)}px`,
+      "line-height": `${nameH}px`,
       "font-family": FONT_TITLE,
       "font-size": `${nameFont}px`,
       "font-weight": "400",
       "text-align": "center",
-      color: "#f7eed5",
-      "text-shadow": "0 2px 10px rgba(0,0,0,0.85)",
+      color: "#f6ead0",
+      "text-shadow": `0 2px 10px rgba(0,0,0,0.9), 0 0 18px ${meta.color}44`,
       "z-index": "2",
       overflow: "hidden",
-      "word-break": "break-all"
+      "white-space": "nowrap",
+      "text-overflow": "ellipsis"
     });
     card.appendChild(name);
 
-    const ruleTop = nameTop + nameH + Math.round(m.cardH * 0.012);
-    const rule = div(doc);
-    set(rule, {
-      position: "absolute",
-      left: `${padX}px`,
-      top: `${ruleTop}px`,
-      width: `${innerW}px`,
-      height: "1px",
-      background: `linear-gradient(90deg, transparent, ${meta.color}aa, transparent)`,
-      "z-index": "2"
-    });
-    card.appendChild(rule);
-
-    const descTop = ruleTop + Math.round(m.cardH * 0.018);
-    const descH = m.cardH - padBottom - descTop - 6;
+    const descTop = nameTop + nameH + Math.round(m.cardH * 0.022);
+    const descH = m.cardH - padBottom - descTop - 4;
     const text = div(doc, hex.text || "（效果待设计）");
     set(text, {
       position: "absolute",
@@ -310,11 +297,11 @@ export function createOverlay({ doc, win, assetBase, logger }) {
       top: `${descTop}px`,
       width: `${innerW}px`,
       height: `${Math.max(24, descH)}px`,
-      "line-height": `${Math.round(descFont * 1.75)}px`,
+      "line-height": `${Math.round(descFont * 1.72)}px`,
       "font-family": FONT_BODY,
       "font-size": `${descFont}px`,
-      color: "rgba(240,238,230,0.92)",
-      "text-shadow": "0 1px 4px rgba(0,0,0,0.7)",
+      color: "rgba(232,228,216,0.9)",
+      "text-shadow": "0 1px 4px rgba(0,0,0,0.85)",
       "z-index": "2",
       "overflow-y": "auto",
       "overflow-x": "hidden",
@@ -358,7 +345,7 @@ export function createOverlay({ doc, win, assetBase, logger }) {
       "line-height": `${titleH}px`,
       "text-align": "center",
       "font-family": FONT_TITLE,
-      "font-size": `${clamp(m.W * 0.021, 15, 26)}px`,
+      "font-size": `${clamp(m.W * 0.024, 16, 28)}px`,
       "letter-spacing": "6px",
       color: meta.color,
       "text-shadow": `0 0 18px ${meta.color}66`

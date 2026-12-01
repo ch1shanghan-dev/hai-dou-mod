@@ -32,7 +32,6 @@
     // 原版 ID：HUNDRED_REFINEMENTS_RUNE（百炼成钢），用户表里的名字是"钢化你心"。
     skills.HUNDRED_REFINEMENTS_RUNE = {
       intro: "锁定技。每轮每名其他角色限一次，当你造成伤害时，令此伤害+1，并增加1点体力上限。",
-      mark: true,
       trigger: { source: "damageBegin1" },
       forced: true,
       direct: true,
@@ -70,7 +69,6 @@
     // 锁定技。你的回合结束时，你增加x点体力上限(x为当前轮数)
     skills.TANK_ENGINE_RUNE = {
       intro: "锁定技。你的回合结束时，你增加x点体力上限(x为当前轮数)",
-      mark: true,
       trigger: { player: "phaseEnd" },
       forced: true,
       direct: true,
@@ -93,7 +91,6 @@
     // 范例：clan.js clanfenshi、collab.js olsuizhong 都是 `trigger.effectCount++`。
     skills.DUAL_WIELD_RUNE = {
       intro: "锁定技。你的基本牌额外结算一次",
-      mark: true,
       trigger: { player: "useCard" },
       forced: true,
       direct: true,
@@ -116,7 +113,6 @@
     // 你此后没有出牌次数限制
     skills.EUREKA_RUNE = {
       intro: "你此后没有出牌次数限制",
-      mark: true,
       mod: {
         cardUsable(card, player, num) {
           return Infinity;
@@ -130,7 +126,6 @@
     skills.ESCAPE_PLAN_RUNE = {
       intro: "限定技，锁定技。当你的体力值因变更变为1时，你获得2点护甲",
       limited: true,
-      mark: true,
       trigger: { player: "damageEnd" },
       forced: true,
       direct: true,
@@ -149,7 +144,6 @@
     // 当你造成属性伤害时，额外造成1点同属性伤害
     skills.WIZARDLY_THINKING_RUNE = {
       intro: "当你造成属性伤害时，额外造成1点同属性伤害",
-      mark: true,
       trigger: { source: "damageEnd" },
       forced: true,
       direct: true,
@@ -171,7 +165,6 @@
     // 你的桃 治疗量+1
     skills.FIRST_AID_KIT_RUNE = {
       intro: "你的桃 治疗量+1",
-      mark: true,
       trigger: { player: "recoverAfter" },
       forced: true,
       direct: true,
@@ -190,7 +183,6 @@
     // 每轮限一次，你获得1点护甲
     skills.MOUNTAIN_SOUL_RUNE = {
       intro: "每轮限一次，你获得1点护甲",
-      mark: true,
       round: 1,
       trigger: { player: "phaseBegin" },
       forced: true,
@@ -211,7 +203,6 @@
     // 每轮限一次，你造成伤害时，额外附带1点火焰伤害
     skills.INFERNAL_DRAGON_SOUL_RUNE = {
       intro: "每轮限一次，你造成伤害时，额外附带1点火焰伤害",
-      mark: true,
       round: 1,
       trigger: { source: "damageEnd" },
       forced: true,
@@ -234,7 +225,6 @@
     // 每轮限一次，你受到伤害时，回复1点体力
     skills.OCEAN_DRAGON_SOUL_RUNE = {
       intro: "每轮限一次，你受到伤害时，回复1点体力",
-      mark: true,
       round: 1,
       trigger: { player: "damageEnd" },
       forced: true,
@@ -253,7 +243,6 @@
     // 结束阶段，你的上家和下家受到1点火属性伤害
     skills.SACRIFICE_RUNE = {
       intro: "结束阶段，你的上家和下家受到1点火属性伤害",
-      mark: true,
       trigger: { player: "phaseEnd" },
       forced: true,
       direct: true,
@@ -275,7 +264,6 @@
     // 准备阶段，若你的判定区有牌，则随机移去一张
     skills.PROTECTIVE_VEIL_RUNE = {
       intro: "准备阶段，若你的判定区有牌，则随机移去一张",
-      mark: true,
       trigger: { player: "phaseBegin" },
       forced: true,
       direct: true,
@@ -297,7 +285,6 @@
     // 你计算与其他角色的距离-1
     skills.UNIVERSAL_SCOPE_RUNE = {
       intro: "你计算与其他角色的距离-1",
-      mark: true,
       mod: {
         globalFrom(from, to, distance) {
           return from === to ? distance : distance - 1;
@@ -310,7 +297,6 @@
     // 你计算与其他角色的距离-2
     skills.MORE_UNIVERSAL_SCOPE_RUNE = {
       intro: "你计算与其他角色的距离-2",
-      mark: true,
       mod: {
         globalFrom(from, to, distance) {
           return from === to ? distance : distance - 2;
@@ -323,7 +309,6 @@
     // 锁定技，你对满血的敌人造成伤害时摸一张牌；你对半血以下的敌人造成伤害时，伤害+1
     skills.BEGINNING_AND_END_RUNE = {
       intro: "锁定技，你对满血的敌人造成伤害时摸一张牌；你对半血以下的敌人造成伤害时，伤害+1",
-      mark: true,
       trigger: { source: "damageBegin1" },
       forced: true,
       direct: true,
@@ -352,7 +337,6 @@
     function breadSkill(name, type, id) {
       skills[id] = {
         intro: "每回合限一次，你使用" + type + "牌后，摸两张牌",
-        mark: true,
         trigger: { player: "useCardAfter" },
         forced: true,
         direct: true,
@@ -382,7 +366,6 @@
     // 这些技能已在 character/shiji.js:3277 定义，引擎会注册进 lib.skill。
     skills.CUSTOM_TIANSHUI_QILIN = {
       intro: "选择获得手杀神姜维的三个技能之一",
-      mark: true,
       trigger: { player: "phaseBegin" },
       forced: false,
       direct: false,
@@ -409,7 +392,6 @@
     // 获得手杀界钟会武将牌上的两个技能（requanji/zili）
     skills.CUSTOM_ZHONGJIA_TIANXIA = {
       intro: "获得手杀界钟会武将牌上的两个技能",
-      mark: true,
       trigger: { player: "phaseBegin" },
       forced: true,
       direct: true,

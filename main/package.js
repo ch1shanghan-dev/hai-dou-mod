@@ -30,7 +30,7 @@ export function createPackage({ lib, game, ui, get, ai, _status }) {
   let effects = null;
   let rarityHistory = [];
   let installed = false;
-  let lastStartEvent = null;
+  let lastRoundEvent = null;
 
   async function bootstrap() {
     if (booted) return booted;
@@ -65,15 +65,17 @@ export function createPackage({ lib, game, ui, get, ai, _status }) {
   // ---------- 技能注册 ----------
   function registerSkills() {
     // 观察者：不挂在任何角色身上，靠 addGlobalSkill 走引擎全局 hook。
+    // 只认 roundStart：第 1 轮 roundStart 发生在发牌（gameDraw）之后，
+    // 也就是玩家已经拿到起始手牌，才是"正式开局"。
     lib.skill.wdh_watch = {
-      trigger: { global: ["gameStart", "roundStart"] },
+      trigger: { global: "roundStart" },
       forced: true,
       silent: true,
       popup: false,
       direct: true,
       async content(event, trigger) {
         try {
-          await onSignal(trigger.name, trigger);
+          await onSignal(game.roundNumber, trigger);
         } catch (e) {
           logger.error("符文发放失败", e);
         }
@@ -126,26 +128,28 @@ export function createPackage({ lib, game, ui, get, ai, _status }) {
   }
 
   // ---------- 核心信号 ----------
-  async function onSignal(name, triggerEvent) {
+  async function onSignal(round, triggerEvent) {
     const me = game.me;
     if (!me) return;
 
-    // 一局只 gameStart 一次，但全局技能会对每个角色各触发一次 content，
-    // 用 trigger 事件对象做"本局已初始化"的判据：同一事件只重置一次。
-    if (name === "gameStart" && triggerEvent !== lastStartEvent) {
-      lastStartEvent = triggerEvent;
-      run.reset();
-      rarityHistory = [];
-      try {
-        overlay.closeSelection();
-      } catch (e) {
-        logger.warn("清理残留界面失败", e);
+    // 全局技能会对每个角色各触发一次 content，用 roundStart 事件对象判断
+    // "这一轮是否第一次被处理"：同一事件只重置一次，第 1 轮即新的一局。
+    const freshRound = triggerEvent !== lastRoundEvent;
+    if (freshRound) {
+      lastRoundEvent = triggerEvent;
+      if (round === 1) {
+        run.reset();
+        rarityHistory = [];
+        try {
+          overlay.closeSelection();
+        } catch (e) {
+          logger.warn("清理残留界面失败", e);
+        }
       }
     }
 
-    const round = name === "gameStart" ? 1 : game.roundNumber;
     if (!run.GRANT_ROUNDS.includes(round)) return;
-    // 全局技能会对每个角色各触发一次，这里靠轮次占位去重。
+    // 同一轮里每个角色都会触发一次，靠轮次占位去重。
     if (!run.claimRound(me, round)) return;
 
     const rarity = pool.pickRarity(round, rarityHistory);
