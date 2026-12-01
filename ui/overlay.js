@@ -28,7 +28,7 @@ function clamp(v, min, max) {
   return Math.max(min, Math.min(max, v));
 }
 
-export function createOverlay({ doc, win, assetBase, logger }) {
+export function createOverlay({ doc, win, assetBase, artBase, animate = true, logger }) {
   let overlay = null;
   let pending = null;
   let badgeHost = null;
@@ -210,8 +210,8 @@ export function createOverlay({ doc, win, assetBase, logger }) {
       cursor: "pointer",
       background: `url("${url("assets/cards/card_bg.png")}") center/cover no-repeat, #0d1420`,
       "border-radius": "6px",
-      opacity: "0",
-      transform: "translateY(14px) scale(0.98)",
+      opacity: animate ? "0" : "1",
+      transform: animate ? "translateY(14px) scale(0.98)" : "none",
       transition: "opacity 220ms ease, transform 220ms ease, filter 140ms ease",
       filter: "saturate(0.95)"
     });
@@ -247,24 +247,47 @@ export function createOverlay({ doc, win, assetBase, logger }) {
     const descFont = Math.round(clamp(m.cardW * 0.056, 10, 17));
 
     // 图标位：data-wdh-icon，后续直接把内容替换成 <img src=...>，尺寸与位置不用动。
-    const icon = div(doc, String(hex.name || "?").slice(0, 1));
+    const icon = div(doc, hex.art ? "" : String(hex.name || "?").slice(0, 1));
     icon.setAttribute("data-wdh-icon", hex.id);
-    set(icon, {
+    const iconBase = {
       position: "absolute",
       left: `${Math.round((m.cardW - iconBox) / 2)}px`,
       top: `${iconTop}px`,
       width: `${iconBox}px`,
       height: `${iconBox}px`,
-      "line-height": `${iconBox}px`,
-      "text-align": "center",
-      "font-family": FONT_TITLE,
-      "font-size": `${Math.round(iconBox * 0.66)}px`,
-      color: meta.color,
-      background: `radial-gradient(circle at 50% 46%, ${meta.color}1f, transparent 68%)`,
-      "text-shadow": `0 0 26px ${meta.color}88, 0 4px 18px rgba(0,0,0,0.9)`,
       "z-index": "2",
       overflow: "hidden"
-    });
+    };
+    if (hex.art) {
+      // 原画当图标：正方形裁切 + 四边羽化到卡底色（不用生成新图片，换图只改数据）。
+      const src = `${artBase || ""}${hex.art}`;
+      set(icon, Object.assign({}, iconBase, {
+        background:
+          "radial-gradient(circle at 50% 44%, rgba(10,14,22,0) 32%, rgba(10,14,22,0.42) 68%, rgba(10,14,22,0.82) 100%), " +
+          `url("${src}") center 16%/cover no-repeat`,
+        filter: "saturate(0.94) brightness(0.98)",
+        // 正方裁切 + 四边羽化：两向线性渐变求交，四边淡出到透明。
+        "-webkit-mask-image":
+          "linear-gradient(to right, transparent 0%, #000 17%, #000 83%, transparent 100%)," +
+          "linear-gradient(to bottom, transparent 0%, #000 15%, #000 85%, transparent 100%)",
+        "mask-image":
+          "linear-gradient(to right, transparent 0%, #000 17%, #000 83%, transparent 100%)," +
+          "linear-gradient(to bottom, transparent 0%, #000 15%, #000 85%, transparent 100%)",
+        "-webkit-mask-composite": "source-in",
+        "mask-composite": "intersect",
+        "border-radius": "6px"
+      }));
+    } else {
+      set(icon, Object.assign({}, iconBase, {
+        "line-height": `${iconBox}px`,
+        "text-align": "center",
+        "font-family": FONT_TITLE,
+        "font-size": `${Math.round(iconBox * 0.66)}px`,
+        color: meta.color,
+        background: `radial-gradient(circle at 50% 46%, ${meta.color}1f, transparent 68%)`,
+        "text-shadow": `0 0 26px ${meta.color}88, 0 4px 18px rgba(0,0,0,0.9)`
+      }));
+    }
     card.appendChild(icon);
 
     const name = div(doc, hex.name || "");
@@ -408,10 +431,12 @@ export function createOverlay({ doc, win, assetBase, logger }) {
           card.style.setProperty("filter", "saturate(0.95)", "important");
         });
         overlay.appendChild(card);
-        win.setTimeout(() => {
-          card.style.setProperty("opacity", "1", "important");
-          card.style.setProperty("transform", "translateY(0) scale(1)", "important");
-        }, 60 + i * 70);
+        if (animate) {
+          win.setTimeout(() => {
+            card.style.setProperty("opacity", "1", "important");
+            card.style.setProperty("transform", "translateY(0) scale(1)", "important");
+          }, 60 + i * 70);
+        }
         return card;
       });
     };
