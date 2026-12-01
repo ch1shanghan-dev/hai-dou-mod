@@ -30,6 +30,7 @@ export function createPackage({ lib, game, ui, get, ai, _status }) {
   let effects = null;
   let rarityHistory = [];
   let installed = false;
+  let lastStartEvent = null;
 
   async function bootstrap() {
     if (booted) return booted;
@@ -72,7 +73,7 @@ export function createPackage({ lib, game, ui, get, ai, _status }) {
       direct: true,
       async content(event, trigger) {
         try {
-          await onSignal(trigger.name);
+          await onSignal(trigger.name, trigger);
         } catch (e) {
           logger.error("符文发放失败", e);
         }
@@ -125,9 +126,22 @@ export function createPackage({ lib, game, ui, get, ai, _status }) {
   }
 
   // ---------- 核心信号 ----------
-  async function onSignal(name) {
+  async function onSignal(name, triggerEvent) {
     const me = game.me;
     if (!me) return;
+
+    // 一局只 gameStart 一次，但全局技能会对每个角色各触发一次 content，
+    // 用 trigger 事件对象做"本局已初始化"的判据：同一事件只重置一次。
+    if (name === "gameStart" && triggerEvent !== lastStartEvent) {
+      lastStartEvent = triggerEvent;
+      run.reset();
+      rarityHistory = [];
+      try {
+        overlay.closeSelection();
+      } catch (e) {
+        logger.warn("清理残留界面失败", e);
+      }
+    }
 
     const round = name === "gameStart" ? 1 : game.roundNumber;
     if (!run.GRANT_ROUNDS.includes(round)) return;
@@ -228,7 +242,10 @@ export function createPackage({ lib, game, ui, get, ai, _status }) {
     connect: false,
 
     content() {
-      bootstrap().catch((e) => logger.error("content 失败", e));
+      // content 早于 arenaReady 与 gameStart，尽早挂上观察技能，避免开局信号漏接。
+      bootstrap()
+        .then(() => install())
+        .catch((e) => logger.error("content 失败", e));
     },
     precontent() {},
     prepare() {},
