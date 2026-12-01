@@ -1,4 +1,0 @@
-# 事件钩子清单
-# 格式: id | 目标 | 注册点 | 解绑点 | 状态
-# 新增/移除事件监听必须同步本清单。
-arena-ready-sample | lib.arenaReady | main/extension-package.js:arenaReady | 无（随扩展生命周期） | applied

@@ -1,68 +1,27 @@
-const KEY = "hai_dou_mod_config_v1";
-const PREFIX = "extension_海斗符文_";
+const PREFIX = "extension_无名海斗_";
 
 const DEFAULTS = {
-    debug: false,
-    candidateCount: 3,
-    showSampleUI: true,
-    theme: "landscape"
+  // 键名必须与 main/package.js 的 config 块一致，否则读不到引擎开关。
+  debug: false,
+  showBadges: true,
+  participantMode: "playerOnly"
 };
 
-export function createConfig(lib, game, logger) {
-    let state = { ...DEFAULTS };
+export function createConfig(lib, logger) {
+  const state = { ...DEFAULTS };
 
-    function readEngine(key) {
-        try {
-            const full = PREFIX + key;
-            if (lib.config && full in lib.config) return lib.config[full];
-        } catch (e) {
-            logger.warn("读取引擎配置失败", key, e);
-        }
-        return undefined;
+  for (const key of Object.keys(DEFAULTS)) {
+    const full = PREFIX + key;
+    try {
+      if (lib.config && full in lib.config) state[key] = lib.config[full];
+    } catch (e) {
+      logger.warn("读取配置失败", key, e);
     }
+  }
 
-    function load() {
-        const next = { ...DEFAULTS };
+  function get(key) {
+    return state[key];
+  }
 
-        try {
-            const raw = localStorage.getItem(KEY);
-            if (raw) {
-                const parsed = JSON.parse(raw);
-                if (parsed && typeof parsed === "object") Object.assign(next, parsed);
-            }
-        } catch (e) {
-            logger.warn("本地配置读取失败，使用默认值", e);
-        }
-
-        for (const key of Object.keys(DEFAULTS)) {
-            const engineValue = readEngine(key);
-            if (engineValue !== undefined) next[key] = engineValue;
-        }
-
-        state = next;
-        logger.info("配置已载入", {
-            source: "engine+localStorage",
-            debug: state.debug,
-            showSampleUI: state.showSampleUI
-        });
-    }
-
-    function save(next) {
-        state = { ...state, ...next };
-        try {
-            localStorage.setItem(KEY, JSON.stringify(state));
-            return true;
-        } catch (e) {
-            logger.error("配置写入失败", e);
-            return false;
-        }
-    }
-
-    function get(key) {
-        return state[key];
-    }
-
-    load();
-
-    return { load, save, get, all: () => ({ ...state }), KEY };
+  return { get, all: () => ({ ...state }), PREFIX };
 }

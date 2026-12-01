@@ -1,21 +1,19 @@
-const PREFIX = "[海斗符文]";
+const PREFIX = "[无名海斗]";
 
 export function createLogger(initialEnabled = false) {
-    let enabled = initialEnabled;
-    const shouldLog = () => enabled && typeof console !== "undefined";
-
-    return {
-        setEnabled(value) {
-            enabled = !!value;
-        },
-        info(...args) {
-            if (shouldLog()) console.log(PREFIX, ...args);
-        },
-        warn(...args) {
-            if (shouldLog()) console.warn(PREFIX, ...args);
-        },
-        error(...args) {
-            console.error(PREFIX, ...args);
-        }
-    };
+  let enabled = initialEnabled;
+  return {
+    setEnabled(v) {
+      enabled = !!v;
+    },
+    info(...a) {
+      if (enabled) console.log(PREFIX, ...a);
+    },
+    warn(...a) {
+      if (enabled) console.warn(PREFIX, ...a);
+    },
+    error(...a) {
+      console.error(PREFIX, ...a);
+    }
+  };
 }
