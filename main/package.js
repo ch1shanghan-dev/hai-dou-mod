@@ -38,20 +38,25 @@ export function createPackage({ lib, game, ui, get, ai, _status }) {
       config = createConfig(lib, logger);
       logger.setEnabled(!!config.get("debug"));
 
-      const [dataMod, poolMod, runMod, uiMod, fxMod] = await Promise.all([
+      const [dataMod, skillMod, poolMod, runMod, uiMod, fxMod] = await Promise.all([
         import("../data/hextechs.js"),
+        import("../data/skills.js"),
         import("../core/pool.js"),
         import("../core/run.js"),
         import("../ui/overlay.js"),
         import("../systems/effects.js")
       ]);
 
-      pool = poolMod.createPool(dataMod.HEXTECHS);
+      // 自有符文 + 复用引擎技能，合成一个池子。
+      const all = [...dataMod.HEXTECHS, ...(skillMod.SKILL_HEXTECHS || [])];
+      pool = poolMod.createPool(all);
       run = runMod.createRun(logger);
       overlay = uiMod.createOverlay({
         doc: document,
         win: window,
         assetBase: (lib.assetURL || "") + "extension/无名海斗/",
+        // 图标直接用引擎里的武将原画，不额外打包图片。
+        artBase: (lib.assetURL || "") + "image/character/",
         logger
       });
       effects = fxMod.HDZEffects ? fxMod.HDZEffects.buildEffects({ lib, game, get, logger }) : null;
@@ -103,6 +108,23 @@ export function createPackage({ lib, game, ui, get, ai, _status }) {
     }
   }
 
+  // 复用技能的效果文案不写死，运行时从引擎取（动态描述、poptip 都能正确解析）。
+  function describe(hex, player) {
+    if (!hex.skill) return hex;
+    let text = "";
+    try {
+      if (get.skillInfoTranslation) text = get.skillInfoTranslation(hex.skill, player) || "";
+    } catch (e) {
+      text = "";
+    }
+    if (!text) text = lib.translate[hex.skill + "_info"] || "";
+    text = String(text)
+      .replace(/⟦([^⟧]+)⟧/g, "【$1】")
+      .replace(/<[^>]+>/g, "")
+      .trim();
+    return Object.assign({}, hex, { text });
+  }
+
   // ---------- 参与者 ----------
   function participants() {
     const players = (game.players || []).filter((p) => p);
@@ -110,21 +132,6 @@ export function createPackage({ lib, game, ui, get, ai, _status }) {
     const mode = config ? config.get("participantMode") : "playerOnly";
     if (mode === "all") return players;
     return players.filter((p) => p === game.me);
-  }
-
-  function badgeEntries() {
-    if (config && config.get("showBadges") === false) return [];
-    return participants()
-      .filter((p) => run.slotsOf(p).some(Boolean))
-      .map((p) => ({ player: p, slots: run.slotsOf(p) }));
-  }
-
-  function refreshBadges() {
-    try {
-      overlay.placeBadges(badgeEntries());
-    } catch (e) {
-      logger.warn("徽章刷新失败", e);
-    }
   }
 
   // ---------- 核心信号 ----------
@@ -156,7 +163,9 @@ export function createPackage({ lib, game, ui, get, ai, _status }) {
     rarityHistory.push(rarity);
 
     const excluded = () => new Set([...run.seen, ...run.ownedIds(me)]);
-    let candidates = pool.candidates(rarity, excluded(), 3);
+    // 玩家武将本身已有该技能时不该再出现（会变成空抽）。
+    const caster = (h) => !(me.hasSkill && me.hasSkill(h.skill || h.id));
+    let candidates = pool.candidates(rarity, excluded(), 3, caster).map((h) => describe(h, me));
     if (!candidates.length) {
       logger.warn("候选池为空", { round, rarity });
       return;
@@ -168,7 +177,7 @@ export function createPackage({ lib, game, ui, get, ai, _status }) {
       round,
       rarity,
       candidates,
-      onReroll: () => pool.candidates(rarity, excluded(), 3)
+      onReroll: () => pool.candidates(rarity, excluded(), 3, caster).map((h) => describe(h, me))
     });
 
     if (!chosen) {
@@ -191,7 +200,11 @@ export function createPackage({ lib, game, ui, get, ai, _status }) {
       }
       game.log(`【${hex.name}】转变为 ${produced.map((h) => h.name).join("、") || "无"}`);
       produced.forEach((h) => addSkill(player, h));
-      refreshBadges();
+      try {
+        player.update();
+      } catch (e) {
+        logger.warn("刷新武将牌失败", e);
+      }
       return;
     }
 
@@ -201,19 +214,26 @@ export function createPackage({ lib, game, ui, get, ai, _status }) {
       return;
     }
     addSkill(player, hex);
-    refreshBadges();
+    // 引擎原生表现：技能直接长在武将牌上，不额外挂任何自建标记。
+    try {
+      player.update();
+    } catch (e) {
+      logger.warn("刷新武将牌失败", e);
+    }
     game.log(`【${hex.name}】已生效`);
   }
 
   function addSkill(player, hex) {
-    if (!lib.skill[hex.id]) {
-      logger.warn("技能未实现，仅记录槽位", hex.id);
+    // 复用型符文：真正要加的是引擎技能 id（hex.skill）；自有符文就用 hex.id。
+    const sid = hex.skill || hex.id;
+    if (!lib.skill[sid]) {
+      logger.warn("技能不存在，仅记录槽位", sid);
       return;
     }
     try {
-      if (player.addSkill) player.addSkill(hex.id);
+      if (player.addSkill) player.addSkill(sid);
     } catch (e) {
-      logger.error("添加技能失败", hex.id, e);
+      logger.error("添加技能失败", sid, e);
     }
   }
 
@@ -236,8 +256,6 @@ export function createPackage({ lib, game, ui, get, ai, _status }) {
     }
     const isGlobal = !!(lib.skill.global && lib.skill.global.includes && lib.skill.global.includes("wdh_watch"));
     logger.info("观察技能挂载", { ok, global: isGlobal });
-    overlay.startTicker(badgeEntries);
-    refreshBadges();
   }
 
   return {
@@ -262,7 +280,6 @@ export function createPackage({ lib, game, ui, get, ai, _status }) {
 
     config: {
       debug: { name: "调试日志", init: false },
-      showBadges: { name: "显示符文徽章", init: true },
       participantMode: {
         name: "参与者",
         init: "playerOnly",

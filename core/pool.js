@@ -4,6 +4,9 @@
 
 export const RARITIES = ["silver", "gold", "prismatic"];
 
+// 稀有度权重：棱彩刻意压低。一局 5 轮，棱彩期望约 1 次。
+export const RARITY_WEIGHT = { silver: 45, gold: 35, prismatic: 20 };
+
 export const RARITY_META = {
   silver: { label: "白银", color: "#b9c4d2" },
   gold: { label: "黄金", color: "#e9be5c" },
@@ -19,25 +22,28 @@ export function createPool(items, rng) {
   const byRarity = { silver: [], gold: [], prismatic: [] };
   for (const h of all) byRarity[h.rarity].push(h);
 
-  // 每次选择稀有度随机；前两次不会都是白银（原版规则）。
+  // 每次选择稀有度随机（按权重）；前两次不会都是白银。
   function pickRarity(round, history) {
     const prev = Array.isArray(history) ? history : [];
-    let pool = RARITIES;
-    if (round === 2 && prev[0] === "silver") {
-      pool = ["gold", "prismatic"];
+    let keys = RARITIES;
+    if (round === 2 && prev[0] === "silver") keys = ["gold", "prismatic"];
+    const total = keys.reduce((sum, k) => sum + RARITY_WEIGHT[k], 0);
+    let r = rand(rng) * total;
+    for (const k of keys) {
+      r -= RARITY_WEIGHT[k];
+      if (r < 0) return k;
     }
-    if (round <= 2) {
-      // 前两次若都已有白银则本轮必须换（上一条已覆盖），其余等概率。
-    }
-    return pool[Math.floor(rand(rng) * pool.length)];
+    return keys[keys.length - 1];
   }
 
-  function candidates(rarity, exclude, count = 3) {
+  function candidates(rarity, exclude, count = 3, keep) {
     const used = exclude instanceof Set ? exclude : new Set(exclude || []);
-    let pool = byRarity[rarity].filter((h) => !used.has(h.id));
+    const alive = (h) => !keep || keep(h);
+    let pool = byRarity[rarity].filter((h) => !used.has(h.id) && alive(h));
     // 池子不够时逐级放宽：先用同稀有度的已见项，再用全量。
-    if (!pool.length) pool = byRarity[rarity].slice();
-    if (!pool.length) pool = all.filter((h) => !used.has(h.id));
+    if (!pool.length) pool = byRarity[rarity].filter(alive);
+    if (!pool.length) pool = all.filter((h) => !used.has(h.id) && alive(h));
+    if (!pool.length) pool = all.filter(alive);
     if (!pool.length) pool = all.slice();
 
     const copy = pool.slice();

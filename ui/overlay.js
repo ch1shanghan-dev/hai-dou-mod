@@ -1,4 +1,4 @@
-/* 无名海斗 · 选择界面与徽章
+/* 无名海斗 · 选择界面
  *
  * 全部挂 documentElement（body 被 transform:scale(documentZoom) 缩放，挂 body 会跟着缩）。
  * 尺寸一律用真实 px，字体：名称走引擎内置圆隶(yuanli)，描述走思源宋体。
@@ -31,10 +31,6 @@ function clamp(v, min, max) {
 export function createOverlay({ doc, win, assetBase, artBase, animate = true, logger }) {
   let overlay = null;
   let pending = null;
-  let badgeHost = null;
-  let badgeBoxes = new Map();
-  let tick = null;
-  let resizeBound = null;
 
   const url = (p) => (assetBase || "") + p;
 
@@ -57,116 +53,6 @@ export function createOverlay({ doc, win, assetBase, artBase, animate = true, lo
     }
   }
   ensureFont();
-
-  // ---------- 徽章 ----------
-  function ensureBadgeHost() {
-    if (badgeHost && badgeHost.parentNode) return;
-    badgeHost = div(doc);
-    badgeHost.setAttribute("data-wdh-badges", "");
-    set(badgeHost, {
-      position: "fixed",
-      left: "0",
-      top: "0",
-      width: "0",
-      height: "0",
-      "z-index": `${Z_BADGE}`,
-      "pointer-events": "none"
-    });
-    doc.documentElement.appendChild(badgeHost);
-    badgeBoxes = new Map();
-  }
-
-  function badgeCell(slot, hex) {
-    const meta = hex ? RARITY_META[hex.rarity] || RARITY_META.silver : null;
-    const cell = div(doc, hex ? String(hex.name || "?").slice(0, 1) : "");
-    set(cell, {
-      width: "18px",
-      height: "18px",
-      "line-height": "18px",
-      "border-radius": "3px",
-      "text-align": "center",
-      "font-family": FONT_TITLE,
-      "font-size": "12px",
-      color: hex ? "#f4ecd8" : "transparent",
-      background: hex ? "rgba(14,18,28,0.9)" : "rgba(14,18,28,0.35)",
-      border: `1px solid ${hex ? meta.color : "rgba(255,255,255,0.14)"}`,
-      "box-shadow": hex ? `0 0 6px ${meta.color}55` : "none",
-      "box-sizing": "border-box"
-    });
-    return cell;
-  }
-
-  // 重建某个玩家的一组徽章（槽位内容变化时才调用）
-  function rebuildBadges(key, slots) {
-    let box = badgeBoxes.get(key);
-    if (!box) {
-      box = div(doc);
-      set(box, {
-        position: "fixed",
-        left: "0",
-        top: "0",
-        display: "flex",
-        "flex-direction": "column",
-        gap: "3px",
-        "pointer-events": "none",
-        "font-family": FONT_UI
-      });
-      badgeHost.appendChild(box);
-      badgeBoxes.set(key, box);
-    }
-    box.innerHTML = "";
-    for (let i = 0; i < slots.length; i++) box.appendChild(badgeCell(i, slots[i]));
-    return box;
-  }
-
-  function placeBadges(entries) {
-    ensureBadgeHost();
-    const seenKeys = new Set();
-    for (const { player, slots } of entries) {
-      const key = String(player.id || player.name || "p");
-      seenKeys.add(key);
-      const box = rebuildBadges(key, slots);
-      const host = player.node && player.node.avatar ? player.node.avatar : player;
-      let rect = null;
-      try {
-        rect = host.getBoundingClientRect();
-      } catch (e) {
-        rect = null;
-      }
-      if (!rect || !rect.width) {
-        box.style.setProperty("display", "none", "important");
-        continue;
-      }
-      box.style.setProperty("display", "flex", "important");
-      const left = Math.round(rect.left + rect.width + 4);
-      const top = Math.round(rect.top + rect.height * 0.18);
-      box.style.setProperty("left", `${left}px`, "important");
-      box.style.setProperty("top", `${top}px`, "important");
-    }
-    for (const [key, box] of badgeBoxes) {
-      if (!seenKeys.has(key)) box.style.setProperty("display", "none", "important");
-    }
-  }
-
-  function startTicker(getEntries) {
-    stopTicker();
-    resizeBound = () => {
-      try {
-        placeBadges(getEntries());
-      } catch (e) {
-        logger.warn("徽章重排失败", e);
-      }
-    };
-    win.addEventListener("resize", resizeBound);
-    tick = win.setInterval(resizeBound, 500);
-  }
-
-  function stopTicker() {
-    if (resizeBound) win.removeEventListener("resize", resizeBound);
-    if (tick) win.clearInterval(tick);
-    resizeBound = null;
-    tick = null;
-  }
 
   // ---------- 选择界面 ----------
   function metrics() {
@@ -503,11 +389,7 @@ export function createOverlay({ doc, win, assetBase, artBase, animate = true, lo
 
   function destroy() {
     closeSelection();
-    stopTicker();
-    if (badgeHost && badgeHost.parentNode) badgeHost.parentNode.removeChild(badgeHost);
-    badgeHost = null;
-    badgeBoxes = new Map();
   }
 
-  return { openSelection, closeSelection, placeBadges, startTicker, destroy, isOpen: () => !!overlay };
+  return { openSelection, closeSelection, destroy, isOpen: () => !!overlay };
 }
