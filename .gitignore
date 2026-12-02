@@ -27,3 +27,4 @@ dev/
 
 # 字体只发布 woff2
 assets/fonts/*.ttf
+data/user-content.json
