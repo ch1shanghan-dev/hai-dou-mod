@@ -164,7 +164,8 @@ export function createCatalog({ doc, win, assetBase, artBase, logger }) {
       height: "72px",
       display: "flex",
       "align-items": "center",
-      padding: "0 18px",
+      padding: "0 16px",
+      gap: "8px",
       "box-sizing": "border-box",
       background: "linear-gradient(180deg, rgba(20,26,38,0.9), rgba(8,11,18,0.7))",
       "border-bottom": "1px solid rgba(255,255,255,0.08)",
@@ -172,7 +173,7 @@ export function createCatalog({ doc, win, assetBase, artBase, logger }) {
     });
 
     const title = div(doc, "海克斯图鉴");
-    set(title, { "font-family": FONT_TITLE, "font-size": `${clamp(W * 0.024, 18, 28)}px`, "font-weight": "700", "margin-right": "20px" });
+    set(title, { "font-family": FONT_TITLE, "font-size": `${clamp(W * 0.024, 18, 28)}px`, "font-weight": "700", "margin-right": "20px", "flex-shrink": "0" });
     title.style.setProperty("-webkit-text-fill-color", "#ffd98a", "important");
     title.style.setProperty("color", "#ffd98a", "important");
     title.style.setProperty("text-shadow", "0 0 18px rgba(255,217,138,0.5)", "important");
@@ -187,6 +188,7 @@ export function createCatalog({ doc, win, assetBase, artBase, logger }) {
         padding: "4px 12px",
         "margin-right": "8px",
         "border-radius": "14px",
+        "flex-shrink": "0",
         cursor: "pointer",
         "font-size": "12px",
         background: active ? "rgba(233,190,92,0.18)" : "rgba(255,255,255,0.05)",
@@ -205,7 +207,9 @@ export function createCatalog({ doc, win, assetBase, artBase, logger }) {
     const input = doc.createElement("input");
     set(input, {
       "margin-left": "auto",
-      width: `${clamp(W * 0.16, 120, 220)}px`,
+      width: `${clamp(W * 0.16, 120, 210)}px`,
+      "min-width": "90px",
+      "flex-shrink": "1",
       height: "30px",
       padding: "0 12px",
       "border-radius": "15px",
@@ -227,9 +231,9 @@ export function createCatalog({ doc, win, assetBase, artBase, logger }) {
     // 关闭按钮
     const closeBtn = div(doc, "✕");
     set(closeBtn, {
-      "margin-left": "12px",
       width: "32px",
       height: "32px",
+      "flex-shrink": "0",
       "line-height": "30px",
       "text-align": "center",
       "border-radius": "50%",
