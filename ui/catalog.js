@@ -154,67 +154,51 @@ export function createCatalog({ doc, win, assetBase, artBase, logger }) {
       overflow: "hidden"
     });
 
-    // 头部
+    // 头部：标题居左、搜索居中、关闭居右，三者绝对定位互不干扰
+    const HEAD_H = 64;
     const header = div(doc);
     set(header, {
       position: "absolute",
       left: "0",
       top: "0",
       width: "100%",
-      height: "72px",
-      display: "flex",
-      "align-items": "center",
-      padding: "0 16px",
-      gap: "8px",
-      "box-sizing": "border-box",
-      background: "linear-gradient(180deg, rgba(20,26,38,0.9), rgba(8,11,18,0.7))",
+      height: `${HEAD_H}px`,
+      background: "linear-gradient(180deg, rgba(20,26,38,0.92), rgba(8,11,18,0.7))",
       "border-bottom": "1px solid rgba(255,255,255,0.08)",
+      "box-sizing": "border-box",
       "z-index": "3"
     });
 
+    // 标题：左侧
     const title = div(doc, "海克斯图鉴");
-    set(title, { "font-family": FONT_TITLE, "font-size": `${clamp(W * 0.024, 18, 28)}px`, "font-weight": "700", "margin-right": "20px", "flex-shrink": "0" });
+    set(title, {
+      position: "absolute",
+      left: "20px",
+      top: "50%",
+      transform: "translateY(-50%)",
+      "font-family": FONT_TITLE,
+      "font-size": `${clamp(HEAD_H * 0.38, 16, 24)}px`,
+      "font-weight": "700",
+      "white-space": "nowrap"
+    });
     title.style.setProperty("-webkit-text-fill-color", "#ffd98a", "important");
     title.style.setProperty("color", "#ffd98a", "important");
-    title.style.setProperty("text-shadow", "0 0 18px rgba(255,217,138,0.5)", "important");
+    title.style.setProperty("text-shadow", "0 0 16px rgba(255,217,138,0.45)", "important");
     header.appendChild(title);
 
-    // 稀有度筛选
-    const tabs = [["all", "全部"], ["silver", "白银"], ["gold", "黄金"], ["prismatic", "棱彩"]];
-    for (const [key, label] of tabs) {
-      const t = div(doc, label);
-      const active = filter.rarity === key;
-      set(t, {
-        padding: "4px 12px",
-        "margin-right": "8px",
-        "border-radius": "14px",
-        "flex-shrink": "0",
-        cursor: "pointer",
-        "font-size": "12px",
-        background: active ? "rgba(233,190,92,0.18)" : "rgba(255,255,255,0.05)",
-        border: `1px solid ${active ? "rgba(233,190,92,0.6)" : "rgba(255,255,255,0.12)"}`,
-        color: active ? "#ffe9a8" : "rgba(230,236,246,0.7)"
-      });
-      t.addEventListener("click", () => {
-        filter.rarity = key;
-        render(items);
-      });
-      t.setAttribute("data-wdh-tab", "");
-      header.appendChild(t);
-    }
-
-    // 搜索框
+    // 搜索框：正中
     const input = doc.createElement("input");
     set(input, {
-      "margin-left": "auto",
-      width: `${clamp(W * 0.16, 120, 210)}px`,
-      "min-width": "90px",
-      "flex-shrink": "1",
-      height: "30px",
-      padding: "0 12px",
-      "border-radius": "15px",
-      border: "1px solid rgba(255,255,255,0.14)",
-      background: "rgba(0,0,0,0.35)",
+      position: "absolute",
+      left: "50%",
+      top: "50%",
+      transform: "translate(-50%, -50%)",
+      width: `${clamp(W * 0.26, 180, 340)}px`,
+      height: "32px",
+      padding: "0 14px",
+      "border-radius": "16px",
+      border: "1px solid rgba(255,255,255,0.16)",
+      background: "rgba(0,0,0,0.38)",
       color: "#eef3fa",
       "font-size": "13px",
       outline: "none",
@@ -228,29 +212,71 @@ export function createCatalog({ doc, win, assetBase, artBase, logger }) {
     });
     header.appendChild(input);
 
-    // 关闭按钮
+    // 关闭：右上角
     const closeBtn = div(doc, "✕");
     set(closeBtn, {
+      position: "absolute",
+      right: "18px",
+      top: "50%",
+      transform: "translateY(-50%)",
       width: "32px",
       height: "32px",
-      "flex-shrink": "0",
-      "line-height": "30px",
+      "line-height": "32px",
       "text-align": "center",
       "border-radius": "50%",
       cursor: "pointer",
-      "font-size": "16px",
-      color: "rgba(230,236,246,0.7)",
-      background: "rgba(255,255,255,0.06)"
+      "font-size": "15px",
+      color: "rgba(230,236,246,0.75)",
+      background: "rgba(255,255,255,0.07)"
     });
+    closeBtn.addEventListener("mouseenter", () => closeBtn.style.setProperty("background", "rgba(255,90,90,0.35)", "important"));
+    closeBtn.addEventListener("mouseleave", () => closeBtn.style.setProperty("background", "rgba(255,255,255,0.07)", "important"));
     closeBtn.addEventListener("click", close);
     header.appendChild(closeBtn);
+
+    // 筛选条：另起一行，左对齐
+    const FILTER_H = 42;
+    const filterBar = div(doc);
+    set(filterBar, {
+      position: "absolute",
+      left: "0",
+      top: `${HEAD_H}px`,
+      width: "100%",
+      height: `${FILTER_H}px`,
+      display: "flex",
+      "align-items": "center",
+      padding: "0 20px",
+      gap: "8px",
+      "box-sizing": "border-box",
+      "z-index": "3"
+    });
+    for (const [key, label] of [["all", "全部"], ["silver", "白银"], ["gold", "黄金"], ["prismatic", "棱彩"]]) {
+      const t = div(doc, label);
+      const active = filter.rarity === key;
+      set(t, {
+        padding: "4px 14px",
+        "border-radius": "14px",
+        cursor: "pointer",
+        "font-size": "12px",
+        "flex-shrink": "0",
+        background: active ? "rgba(233,190,92,0.18)" : "rgba(255,255,255,0.05)",
+        border: `1px solid ${active ? "rgba(233,190,92,0.6)" : "rgba(255,255,255,0.12)"}`,
+        color: active ? "#ffe9a8" : "rgba(230,236,246,0.7)"
+      });
+      t.addEventListener("click", () => {
+        filter.rarity = key;
+        open(items);
+      });
+      filterBar.appendChild(t);
+    }
+    root.appendChild(filterBar);
 
     // 内容区
     const body = div(doc);
     set(body, {
       position: "absolute",
       left: "0",
-      top: "72px",
+      top: "106px",
       right: "0",
       bottom: "0",
       "overflow-y": "auto",
