@@ -30,6 +30,11 @@ export function createRun(logger) {
   }
 
   // 返回 true 表示本轮还没发过，可以发（并立即占位，防并发重复触发）。
+  function claimedRound(player, round) {
+    if (!GRANT_ROUNDS.includes(round)) return true;
+    return !!(stateOf(player).granted.has(round));
+  }
+
   function claimRound(player, round) {
     if (!GRANT_ROUNDS.includes(round)) return false;
     const st = stateOf(player);
@@ -56,5 +61,5 @@ export function createRun(logger) {
     return new Set(stateOf(player).slots.filter(Boolean).map((h) => h.id));
   }
 
-  return { SLOT_COUNT, GRANT_ROUNDS, reset, claimRound, grant, slotsOf, ownedIds, seen, keyOf };
+  return { SLOT_COUNT, GRANT_ROUNDS, reset, claimedRound, claimRound, grant, slotsOf, ownedIds, seen, keyOf };
 }

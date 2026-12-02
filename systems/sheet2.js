@@ -174,9 +174,22 @@
         log("捐赠", "获得10张牌，不计入手牌上限");
       },
       mod: {
+        // 两条缺一不可：ignoredHandcard 管手牌上限，cardDiscardable 管弃牌阶段不弃。
+        // 范式：huicui.js dcgengdu / collab.js oldianbu
         ignoredHandcard(card) {
           return !!(card && card.hasGaintag && card.hasGaintag("hdz_donation"));
+        },
+        cardDiscardable(card, player, name) {
+          return name === "phaseDiscard" && !!(card && card.hasGaintag && card.hasGaintag("hdz_donation"));
         }
+      },
+      // 获得技能时补一遍标记，防止已持有的牌没被打上 tag
+      init(player) {
+        try {
+          for (const c of player.getCards("h")) {
+            if (!c.hasGaintag("hdz_donation")) c.addGaintag("hdz_donation");
+          }
+        } catch (e) { /* 首帧可能无手牌 */ }
       }
     };
     translate.HDZ_DONATION = "捐赠";

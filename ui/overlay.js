@@ -431,9 +431,10 @@ export function createOverlay({ doc, win, assetBase, artBase, audio = {}, animat
       overlay.appendChild(card);
       if (intro && animate) {
         win.setTimeout(() => {
+          play("appear" + (i + 1));
           card.style.setProperty("opacity", "1", "important");
           card.style.setProperty("transform", "translateY(0) scale(1)", "important");
-        }, 60 + i * 70);
+        }, 60 + i * 120);
       }
       return card;
     };
