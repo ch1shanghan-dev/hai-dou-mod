@@ -61,7 +61,8 @@ export function createOverlay({ doc, win, assetBase, artBase, animate = true, lo
   let overlay = null;
   let pending = null;
 
-  const url = (p) => (assetBase || "") + p;
+  // CSS url() 不做自动编码，路径里的中文（扩展目录名）必须自己编码，否则字体/贴图 404
+  const url = (p) => encodeURI((assetBase || "") + p);
 
   // 内置标题字体（马善政毛笔楷书，OFL），随扩展打包，不依赖玩家系统装没装。
   let fontReady = false;
@@ -78,7 +79,16 @@ export function createOverlay({ doc, win, assetBase, artBase, animate = true, lo
         "@keyframes wdhPrismFlow{0%{background-position:0% 50%}100%{background-position:200% 50%}}" +
         ".wdh-prism-flow{animation:wdhPrismFlow 6s linear infinite}";
       (doc.head || doc.documentElement).appendChild(style);
-      if (doc.fonts && doc.fonts.load) doc.fonts.load('24px "WDH MaShan"', "符文").catch(() => {});
+      if (doc.fonts && win.FontFace) {
+        const face = new win.FontFace("WDH MaShan", `url("${url("assets/fonts/mashanzheng.woff2")}") format("woff2")`);
+        face
+          .load()
+          .then((f) => {
+            doc.fonts.add(f);
+            logger.info("标题字体已加载");
+          })
+          .catch((e) => logger.warn("标题字体加载失败，回退到系统楷体", e && e.message));
+      }
     } catch (e) {
       logger.warn("字体注入失败", e);
     }
@@ -363,41 +373,40 @@ export function createOverlay({ doc, win, assetBase, artBase, animate = true, lo
         set(rb, {
           position: "absolute",
           left: `${Math.round(x + (m.cardW - rbSize) / 2)}px`,
-          top: `${m.topY + m.cardH + 8}px`,
+          top: `${m.topY + m.cardH + 6}px`,
           width: `${rbSize}px`,
           height: `${rbSize}px`,
-          "border-radius": "50%",
           display: "flex",
           "align-items": "center",
           "justify-content": "center",
-          background: "radial-gradient(circle at 50% 34%, rgba(44,54,72,0.95), rgba(10,14,22,0.95))",
-          border: `1px solid ${meta.color}66`,
-          "box-shadow": `inset 0 0 ${Math.round(rbSize * 0.35)}px rgba(0,0,0,0.6)`,
           cursor: "pointer",
+          background: "transparent",
+          border: "none",
           "z-index": "3",
-          transition: "transform 120ms ease, box-shadow 120ms ease"
+          transition: "transform 120ms ease, filter 120ms ease",
+          filter: `drop-shadow(0 0 6px ${meta.color}55)`
         });
         const NS2 = "http://www.w3.org/2000/svg";
         const svg2 = doc.createElementNS(NS2, "svg");
-        const isz = Math.round(rbSize * 0.58);
-        svg2.setAttribute("viewBox", "0 0 24 24");
-        svg2.setAttribute("width", String(isz));
-        svg2.setAttribute("height", String(isz));
-        const q1 = doc.createElementNS(NS2, "path");
-        q1.setAttribute("d", "M20.5 12a8.5 8.5 0 1 1-2.5-6");
-        q1.setAttribute("fill", "none");
-        q1.setAttribute("stroke", meta.color);
-        q1.setAttribute("stroke-width", "2.2");
-        q1.setAttribute("stroke-linecap", "round");
-        const q2 = doc.createElementNS(NS2, "path");
-        q2.setAttribute("d", "M20.5 3.2v5.6h-5.6");
-        q2.setAttribute("fill", "none");
-        q2.setAttribute("stroke", meta.color);
-        q2.setAttribute("stroke-width", "2.2");
-        q2.setAttribute("stroke-linecap", "round");
-        q2.setAttribute("stroke-linejoin", "round");
-        svg2.appendChild(q1);
-        svg2.appendChild(q2);
+        svg2.setAttribute("viewBox", "0 0 32 32");
+        svg2.setAttribute("width", String(rbSize));
+        svg2.setAttribute("height", String(rbSize));
+        // 手绘感：一笔弧线 + 两笔箭头，端点圆头，略带抖动
+        const arc = doc.createElementNS(NS2, "path");
+        arc.setAttribute("d", "M25.5 9.2c-2.6-3.9-7.6-5.4-12-3.4-3.2 1.5-5.3 4.5-5.6 7.9-.4 4.2 2.4 8 6.5 9.1 4.3 1.2 8.9-.9 10.9-4.8");
+        arc.setAttribute("fill", "none");
+        arc.setAttribute("stroke", meta.color);
+        arc.setAttribute("stroke-width", "2.6");
+        arc.setAttribute("stroke-linecap", "round");
+        const headA = doc.createElementNS(NS2, "path");
+        headA.setAttribute("d", "M25.9 4.4v5.1h-5.1");
+        headA.setAttribute("fill", "none");
+        headA.setAttribute("stroke", meta.color);
+        headA.setAttribute("stroke-width", "2.6");
+        headA.setAttribute("stroke-linecap", "round");
+        headA.setAttribute("stroke-linejoin", "round");
+        svg2.appendChild(arc);
+        svg2.appendChild(headA);
         rb.appendChild(svg2);
         overlay.appendChild(rb);
         card.__rerollBtn = rb;
@@ -424,8 +433,8 @@ export function createOverlay({ doc, win, assetBase, artBase, animate = true, lo
         rb.addEventListener("mouseenter", (e) => {
           e.stopPropagation();
           if (rb.__used) return;
-          rb.style.setProperty("transform", "scale(1.12)", "important");
-          rb.style.setProperty("background", "rgba(26,34,48,0.95)", "important");
+          rb.style.setProperty("transform", "scale(1.18) rotate(-12deg)", "important");
+          rb.style.setProperty("filter", `drop-shadow(0 0 12px ${meta.color}cc)`, "important");
         });
         rb.addEventListener("mouseleave", () => {
           rb.style.setProperty("transform", "scale(1)", "important");

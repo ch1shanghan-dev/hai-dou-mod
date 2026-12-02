@@ -61,7 +61,6 @@ export function createPackage({ lib, game, ui, get, ai, _status }) {
       effects = fxMod.HDZEffects ? fxMod.HDZEffects.buildEffects({ lib, game, get, logger }) : null;
 
       registerSkills();
-      decorateSkillTranslations();
       logger.info("载入完成", { pool: pool.size, version: VERSION });
     })();
     return booted;
@@ -87,26 +86,6 @@ export function createPackage({ lib, game, ui, get, ai, _status }) {
       }
     };
 
-    // 海克斯技能在武将牌上要和原版技能区分开：名字走金色+隶书，详情文字走暖色。
-    if (!document.getElementById("wdh-skill-style")) {
-      const st = document.createElement("style");
-      st.id = "wdh-skill-style";
-      st.textContent =
-        ".wdh-hex-name{font-family:yuanli,xinwei,serif!important;font-weight:700!important;" +
-        "-webkit-background-clip:text!important;background-clip:text!important;" +
-        "-webkit-text-fill-color:transparent!important;color:transparent!important;}" +
-        ".wdh-hex-silver{background:linear-gradient(178deg,#ffffff,#eef4fb 30%,#a9b6c8 60%,#eaf1fa)!important;" +
-        "filter:drop-shadow(0 1px 3px rgba(0,0,0,0.95))!important;}" +
-        ".wdh-hex-gold{background:linear-gradient(178deg,#fffdf0,#ffefb8 26%,#e0ac3d 58%,#ffe9a8)!important;" +
-        "filter:drop-shadow(0 1px 3px rgba(0,0,0,0.95)) drop-shadow(0 0 6px rgba(233,190,92,0.35))!important;}" +
-        ".wdh-hex-prismatic{background:linear-gradient(100deg,#8ce0ff,#b28cff 25%,#ff8ad4 50%,#ffd98a 75%,#8ce0ff)!important;" +
-        "background-size:200% auto!important;animation:wdhPrismFlow 6s linear infinite!important;" +
-        "filter:drop-shadow(0 1px 3px rgba(0,0,0,0.95))!important;}" +
-        "@keyframes wdhPrismFlow{0%{background-position:0% 50%}100%{background-position:200% 50%}}" +
-        "";
-      (document.head || document.documentElement).appendChild(st);
-    }
-
     if (effects) {
       const all = Object.assign({}, effects.skills);
       const tr = Object.assign({}, effects.translate);
@@ -128,10 +107,6 @@ export function createPackage({ lib, game, ui, get, ai, _status }) {
       logger.info("效果技能已注册", Object.keys(all).length);
     }
   }
-
-  // 技能名的视觉区分不在这里做——改 lib.translate 会污染全局（武将界面、技能详情全部错乱）。
-  // 只在「玩家自己获得技能后」给对应的技能按钮加 class，见 markOwnedSkill()。
-  function decorateSkillTranslations() {}
 
   // 复用技能的效果文案不写死，运行时从引擎取（动态描述、poptip 都能正确解析）。
   function describe(hex, player) {
@@ -286,6 +261,14 @@ export function createPackage({ lib, game, ui, get, ai, _status }) {
     }
   }
 
+  function cleanup() {
+    try {
+      overlay.destroy();
+    } catch (e) {
+      logger.warn("清理浮层失败", e);
+    }
+  }
+
   // ---------- 生命周期 ----------
   function install() {
     if (installed) return;
@@ -305,6 +288,12 @@ export function createPackage({ lib, game, ui, get, ai, _status }) {
     }
     const isGlobal = !!(lib.skill.global && lib.skill.global.includes && lib.skill.global.includes("wdh_watch"));
     logger.info("观察技能挂载", { ok, global: isGlobal });
+    // 对局结束/重开时收掉自己的浮层，避免残留
+    try {
+      if (lib.onover && !lib.onover.includes(cleanup)) lib.onover.push(cleanup);
+    } catch (e) {
+      logger.warn("注册清理钩子失败", e);
+    }
   }
 
   return {
