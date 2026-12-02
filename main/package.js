@@ -61,7 +61,7 @@ export function createPackage({ lib, game, ui, get, ai, _status }) {
       effects = fxMod.HDZEffects ? fxMod.HDZEffects.buildEffects({ lib, game, get, logger }) : null;
 
       registerSkills();
-      decorateSkillTranslations(skillMod.SKILL_HEXTECHS || []);
+      decorateSkillTranslations();
       logger.info("载入完成", { pool: pool.size, version: VERSION });
     })();
     return booted;
@@ -129,22 +129,9 @@ export function createPackage({ lib, game, ui, get, ai, _status }) {
     }
   }
 
-  // 给"复用型技能"套上视觉标记，让它在武将牌上一眼区别于原版技能。
-  // 只改显示文本，不动技能 id 与判定逻辑。
-  function decorateSkillTranslations(list) {
-    let n = 0;
-    for (const h of list) {
-      const id = h && h.skill;
-      if (!id) continue;
-      const name = lib.translate[id];
-      if (name && String(name).indexOf("wdh-hex-name") < 0 && !/^<img/i.test(String(name))) {
-        const rarity = h.rarity === "prismatic" ? "prismatic" : h.rarity === "gold" ? "gold" : "silver";
-        lib.translate[id] = `<span class="wdh-hex-name wdh-hex-${rarity}">${name}</span>`;
-        n++;
-      }
-    }
-    logger.info("技能样式已标记", n);
-  }
+  // 技能名的视觉区分不在这里做——改 lib.translate 会污染全局（武将界面、技能详情全部错乱）。
+  // 只在「玩家自己获得技能后」给对应的技能按钮加 class，见 markOwnedSkill()。
+  function decorateSkillTranslations() {}
 
   // 复用技能的效果文案不写死，运行时从引擎取（动态描述、poptip 都能正确解析）。
   function describe(hex, player) {

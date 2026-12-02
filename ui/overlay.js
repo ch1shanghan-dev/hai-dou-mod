@@ -97,14 +97,15 @@ export function createOverlay({ doc, win, assetBase, artBase, animate = true, lo
     const titleTop = 14;
     const titleH = Math.round(clamp(W * 0.032, 22, 40));
     const topLimit = titleTop + titleH + 22;
-    const bottomLimit = H - 46;
+    const bottomLimit = H - 24;
     const availH = Math.max(120, bottomLimit - topLimit);
+    const btnZone = 46;                      // 卡片下方：属于每张卡的重随按钮
 
-    const byH = Math.min(availH, H * 0.68);
+    const byH = Math.min(availH - btnZone, H * 0.66);
     const cardW = Math.max(80, Math.floor(Math.min(maxByW, byH * 0.621)));
     const cardH = Math.round(cardW / 0.621);
     const startX = Math.round((W - (cardW * 3 + gap * 2)) / 2);
-    const topY = Math.round(topLimit + Math.max(0, (availH - cardH) / 2));
+    const topY = Math.round(topLimit + Math.max(0, (availH - btnZone - cardH) / 2));
     return { W, H, gap, cardW, cardH, startX, topY, titleTop, titleH };
   }
 
@@ -156,10 +157,10 @@ export function createOverlay({ doc, win, assetBase, artBase, animate = true, lo
     const innerH = m.cardH - padTop - padBottom;
 
     // 版式对齐社官方海克斯卡：上部大图标，中部名称，下部说明；稀有度只由卡框颜色体现。
-    const iconBox = Math.round(Math.min(innerW * 0.82, m.cardH * 0.30));
+    const iconBox = Math.round(Math.min(innerW * 0.78, m.cardH * 0.28));
     const iconTop = padTop + Math.round(m.cardH * 0.055);
     const nameTop = iconTop + iconBox + Math.round(m.cardH * 0.045);
-    const nameH = Math.round(clamp(m.cardH * 0.115, 30, 58));
+    const nameH = Math.round(clamp(m.cardH * 0.105, 28, 52));
     const nameFont = Math.round(clamp(m.cardW * 0.128, 18, 42));
     const descFont = Math.round(clamp(m.cardW * 0.052, 10, 16));
 
@@ -244,7 +245,6 @@ export function createOverlay({ doc, win, assetBase, artBase, animate = true, lo
 
     const descTop = nameTop + nameH + Math.round(m.cardH * 0.022);
     // 底部留出操作条，放这张卡自己的重随按钮
-    const actionH = Math.round(clamp(m.cardW * 0.15, 24, 34));
     const descH = m.cardH - padBottom - descTop - 2;
     const text = div(doc, hex.text || "（效果待设计）");
     set(text, {
@@ -261,56 +261,11 @@ export function createOverlay({ doc, win, assetBase, artBase, animate = true, lo
       "z-index": "2",
       "overflow-y": "auto",
       "overflow-x": "hidden",
-      "padding-right": "2px",
-      "padding-bottom": `${actionH + 4}px`
+      "padding-right": "2px"
     });
     card.appendChild(text);
 
-    // 每张卡右下角的独立重随按钮（LOL 是逐张重随，不是整轮一次）
-    const rbSize = Math.round(clamp(m.cardW * 0.13, 20, 32));
-    const rb = div(doc);
-    rb.setAttribute("data-wdh-reroll-one", "");
-    set(rb, {
-      position: "absolute",
-      right: `${padX + 2}px`,
-      bottom: `${Math.round(padBottom * 1.05)}px`,
-      width: `${rbSize}px`,
-      height: `${rbSize}px`,
-      "border-radius": "50%",
-      display: "flex",
-      "align-items": "center",
-      "justify-content": "center",
-      background: "rgba(12,16,24,0.72)",
-      border: `1px solid ${meta.color}66`,
-      "box-shadow": `inset 0 0 ${Math.round(rbSize * 0.35)}px rgba(0,0,0,0.6)`,
-      cursor: "pointer",
-      "z-index": "3",
-      transition: "transform 120ms ease, background 120ms ease"
-    });
-    const NS2 = "http://www.w3.org/2000/svg";
-    const svg2 = doc.createElementNS(NS2, "svg");
-    const isz = Math.round(rbSize * 0.56);
-    svg2.setAttribute("viewBox", "0 0 24 24");
-    svg2.setAttribute("width", String(isz));
-    svg2.setAttribute("height", String(isz));
-    const q1 = doc.createElementNS(NS2, "path");
-    q1.setAttribute("d", "M20.5 12a8.5 8.5 0 1 1-2.5-6");
-    q1.setAttribute("fill", "none");
-    q1.setAttribute("stroke", meta.color);
-    q1.setAttribute("stroke-width", "2.2");
-    q1.setAttribute("stroke-linecap", "round");
-    const q2 = doc.createElementNS(NS2, "path");
-    q2.setAttribute("d", "M20.5 3.2v5.6h-5.6");
-    q2.setAttribute("fill", "none");
-    q2.setAttribute("stroke", meta.color);
-    q2.setAttribute("stroke-width", "2.2");
-    q2.setAttribute("stroke-linecap", "round");
-    q2.setAttribute("stroke-linejoin", "round");
-    svg2.appendChild(q1);
-    svg2.appendChild(q2);
-    rb.appendChild(svg2);
-    card.__rerollBtn = rb;
-    card.appendChild(rb);
+
 
     return card;
   }
@@ -398,9 +353,57 @@ export function createOverlay({ doc, win, assetBase, artBase, animate = true, lo
         card.style.setProperty("filter", "saturate(0.95)", "important");
       });
 
-      // 这张卡自己的重随：每张卡最多一次，只换自己
-      const rb = card.__rerollBtn;
-      if (rb && typeof onRerollOne === "function") {
+      // 重随按钮挂在卡片正下方（与原版一致：每张卡各自一个，位于卡外）
+      let rb = null;
+      if (typeof onRerollOne === "function") {
+        const rbSize = Math.round(clamp(m.cardW * 0.13, 20, 32));
+        const x = m.startX + i * (m.cardW + m.gap);
+        rb = div(doc);
+        rb.setAttribute("data-wdh-reroll-one", "");
+        set(rb, {
+          position: "absolute",
+          left: `${Math.round(x + (m.cardW - rbSize) / 2)}px`,
+          top: `${m.topY + m.cardH + 8}px`,
+          width: `${rbSize}px`,
+          height: `${rbSize}px`,
+          "border-radius": "50%",
+          display: "flex",
+          "align-items": "center",
+          "justify-content": "center",
+          background: "radial-gradient(circle at 50% 34%, rgba(44,54,72,0.95), rgba(10,14,22,0.95))",
+          border: `1px solid ${meta.color}66`,
+          "box-shadow": `inset 0 0 ${Math.round(rbSize * 0.35)}px rgba(0,0,0,0.6)`,
+          cursor: "pointer",
+          "z-index": "3",
+          transition: "transform 120ms ease, box-shadow 120ms ease"
+        });
+        const NS2 = "http://www.w3.org/2000/svg";
+        const svg2 = doc.createElementNS(NS2, "svg");
+        const isz = Math.round(rbSize * 0.58);
+        svg2.setAttribute("viewBox", "0 0 24 24");
+        svg2.setAttribute("width", String(isz));
+        svg2.setAttribute("height", String(isz));
+        const q1 = doc.createElementNS(NS2, "path");
+        q1.setAttribute("d", "M20.5 12a8.5 8.5 0 1 1-2.5-6");
+        q1.setAttribute("fill", "none");
+        q1.setAttribute("stroke", meta.color);
+        q1.setAttribute("stroke-width", "2.2");
+        q1.setAttribute("stroke-linecap", "round");
+        const q2 = doc.createElementNS(NS2, "path");
+        q2.setAttribute("d", "M20.5 3.2v5.6h-5.6");
+        q2.setAttribute("fill", "none");
+        q2.setAttribute("stroke", meta.color);
+        q2.setAttribute("stroke-width", "2.2");
+        q2.setAttribute("stroke-linecap", "round");
+        q2.setAttribute("stroke-linejoin", "round");
+        svg2.appendChild(q1);
+        svg2.appendChild(q2);
+        rb.appendChild(svg2);
+        overlay.appendChild(rb);
+        card.__rerollBtn = rb;
+      }
+
+      if (rb) {
         rb.addEventListener("click", (e) => {
           e.stopPropagation();
           if (resolved || rb.__used) return;
@@ -426,7 +429,7 @@ export function createOverlay({ doc, win, assetBase, artBase, animate = true, lo
         });
         rb.addEventListener("mouseleave", () => {
           rb.style.setProperty("transform", "scale(1)", "important");
-          rb.style.setProperty("background", "rgba(12,16,24,0.72)", "important");
+          rb.style.setProperty("background", "radial-gradient(circle at 50% 34%, rgba(44,54,72,0.95), rgba(10,14,22,0.95))", "important");
         });
       }
 
@@ -442,6 +445,9 @@ export function createOverlay({ doc, win, assetBase, artBase, animate = true, lo
 
     const replaceCard = (i, hex) => {
       const old = cards[i];
+      if (old && old.__rerollBtn && old.__rerollBtn.parentNode) {
+        old.__rerollBtn.parentNode.removeChild(old.__rerollBtn);
+      }
       const fresh = makeCard(hex, i, true);
       if (old && old.parentNode) old.parentNode.replaceChild(fresh, old);
       cards[i] = fresh;
