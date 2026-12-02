@@ -69,10 +69,7 @@ export function createPackage({ lib, game, ui, get, ai, _status }) {
         artBase: (lib.assetURL || "") + "image/character/",
         audio: {
           select: encodeURI(assetBase + "assets/audio/select.wav"),
-          reroll: encodeURI(assetBase + "assets/audio/reroll.wav"),
-          appear1: encodeURI(assetBase + "assets/audio/appear1.wav"),
-          appear2: encodeURI(assetBase + "assets/audio/appear2.wav"),
-          appear3: encodeURI(assetBase + "assets/audio/appear3.wav")
+          reroll: encodeURI(assetBase + "assets/audio/reroll.wav")
         },
         logger
       });
@@ -285,24 +282,6 @@ export function createPackage({ lib, game, ui, get, ai, _status }) {
     }
   }
 
-  function showToast(text) {
-    try {
-      const d = document.createElement("div");
-      d.textContent = text;
-      const st = {
-        position: "fixed", left: "50%", top: "18%", transform: "translateX(-50%)",
-        padding: "10px 22px", borderRadius: "20px", zIndex: "2147483647",
-        background: "rgba(12,16,24,0.94)", border: "1px solid #e9be5c",
-        color: "#ffe9a8", font: "15px sans-serif", pointerEvents: "none"
-      };
-      for (const k in st) d.style.setProperty(k, st[k], "important");
-      document.documentElement.appendChild(d);
-      setTimeout(() => d.remove(), 1400);
-    } catch (e) {
-      logger.warn("提示失败", e);
-    }
-  }
-
   function openCatalog() {
     const items = [];
     for (const r of Object.keys(pool.byRarity)) {
@@ -369,23 +348,11 @@ export function createPackage({ lib, game, ui, get, ai, _status }) {
     config: {
       participantMode: {
         name: "参与者",
-        clear: true,
-        intro: "选择哪些角色参与符文抽取（点击切换）",
-        onclick() {
-          const cur = lib.config["extension_无名海斗_participantMode"] || "playerOnly";
-          const next = cur === "playerOnly" ? "all" : "playerOnly";
-          try {
-            game.saveConfig("extension_无名海斗_participantMode", next);
-            lib.config["extension_无名海斗_participantMode"] = next;
-          } catch (e) {
-            logger.error("保存参与者设置失败", e);
-          }
-          showToast(next === "all" ? "参与者：所有角色" : "参与者：仅玩家");
-          return false;
-        }
+        init: "playerOnly",
+        item: { playerOnly: "仅玩家", all: "所有角色" }
       },
       catalog: {
-        name: "海克斯图鉴",
+        name: "符文图鉴",
         clear: true,
         intro: "浏览本扩展收录的全部符文",
         onclick() {
