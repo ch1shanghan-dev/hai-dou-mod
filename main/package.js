@@ -28,6 +28,7 @@ export function createPackage({ lib, game, ui, get, ai, _status }) {
   let run = null;
   let overlay = null;
   let effects = null;
+  let catalog = null;
   let rarityHistory = [];
   let installed = false;
   let lastRoundEvent = null;
@@ -38,18 +39,26 @@ export function createPackage({ lib, game, ui, get, ai, _status }) {
       config = createConfig(lib, logger);
       logger.setEnabled(false);
 
-      const [skillMod, poolMod, runMod, uiMod, fxMod] = await Promise.all([
+      const [skillMod, poolMod, runMod, uiMod, fxMod, catMod] = await Promise.all([
         import("../data/skills.js"),
         import("../core/pool.js"),
         import("../core/run.js"),
         import("../ui/overlay.js"),
-        import("../systems/effects.js")
+        import("../systems/effects.js"),
+        import("../ui/catalog.js")
       ]);
 
       // 只进池"技能复用型"符文。data/hextechs.js 里的自撰文案暂时搁置，仅留档不加载。
       const all = (skillMod.SKILL_HEXTECHS || []).slice();
       pool = poolMod.createPool(all);
       run = runMod.createRun(logger);
+      catalog = catMod.createCatalog({
+        doc: document,
+        win: window,
+        assetBase: (lib.assetURL || "") + "extension/无名海斗/",
+        artBase: (lib.assetURL || "") + "image/character/",
+        logger
+      });
       overlay = uiMod.createOverlay({
         doc: document,
         win: window,
@@ -261,6 +270,14 @@ export function createPackage({ lib, game, ui, get, ai, _status }) {
     }
   }
 
+  function openCatalog() {
+    const items = [];
+    for (const r of Object.keys(pool.byRarity)) {
+      for (const h of pool.byRarity[r]) items.push(describe(h, game.me || null));
+    }
+    catalog.open(items);
+  }
+
   function cleanup() {
     try {
       overlay.destroy();
@@ -321,6 +338,15 @@ export function createPackage({ lib, game, ui, get, ai, _status }) {
         name: "参与者",
         init: "playerOnly",
         item: { playerOnly: "仅玩家", all: "所有角色" }
+      },
+      catalog: {
+        name: "海克斯图鉴",
+        intro: "浏览本扩展收录的全部符文",
+        onclick() {
+          bootstrap()
+            .then(() => openCatalog())
+            .catch((e) => logger.error("打开图鉴失败", e));
+        }
       }
     },
 

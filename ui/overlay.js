@@ -1,61 +1,13 @@
 /* 无名海斗 · 选择界面
  *
  * 全部挂 documentElement（body 被 transform:scale(documentZoom) 缩放，挂 body 会跟着缩）。
- * 尺寸一律用真实 px，字体：名称走引擎内置圆隶(yuanli)，描述走思源宋体。
- * 每个文本块显式给 top/height/line-height，不用百分比高度——上一版文字坍缩就是这么来的。
+ * 尺寸一律用真实 px；每个文本块显式给 top/height/line-height，不用百分比高度。
  */
 
 import { RARITY_META } from "../core/pool.js";
-
-const FONT_TITLE = '"WDH MaShan", yuanli, xinwei, "STKaiti", kaiti, serif';
-
-// 稀有度文字质感：银 = 冷银金属，金 = 暖金，棱彩 = 流动彩虹。
-// 用 background-clip:text 做渐变字，再用 drop-shadow 压出厚度。
-const RARITY_TEXT = {
-  silver: {
-    background: "linear-gradient(178deg, #ffffff 0%, #eef4fb 20%, #c6d2e1 44%, #93a0b2 62%, #eaf1fa 84%, #ffffff 100%)",
-    shadow: "drop-shadow(0 1px 0 rgba(255,255,255,0.45)) drop-shadow(0 2px 6px rgba(0,0,0,0.9))"
-  },
-  gold: {
-    background: "linear-gradient(178deg, #fffdf0 0%, #ffefb8 18%, #f5cf6a 42%, #cf9a2f 62%, #ffe9a8 84%, #fffdf0 100%)",
-    shadow: "drop-shadow(0 1px 0 rgba(255,248,220,0.5)) drop-shadow(0 2px 7px rgba(0,0,0,0.9))"
-  },
-  prismatic: {
-    background: "linear-gradient(100deg, #7ce4ff 0%, #c08bff 20%, #ff7ac8 40%, #ffd063 60%, #7ce4ff 80%, #c08bff 100%)",
-    shadow: "drop-shadow(0 1px 0 rgba(255,255,255,0.4)) drop-shadow(0 2px 8px rgba(0,0,0,0.9))"
-  }
-};
-
-function metallicText(node, rarity) {
-  const style = RARITY_TEXT[rarity] || RARITY_TEXT.silver;
-  node.style.setProperty("background", style.background, "important");
-  node.style.setProperty("background-size", "200% auto", "important");
-  node.style.setProperty("-webkit-background-clip", "text", "important");
-  node.style.setProperty("background-clip", "text", "important");
-  node.style.setProperty("-webkit-text-fill-color", "transparent", "important");
-  node.style.setProperty("color", "transparent", "important");
-  node.style.setProperty("filter", style.shadow, "important");
-  return node;
-}
-const FONT_BODY = '"Noto Serif SC", "Source Han Serif SC", "Songti SC", simsun, serif';
-const FONT_UI = '"Microsoft YaHei", "PingFang SC", system-ui, sans-serif';
+import { FONT_TITLE, FONT_BODY, FONT_UI, RARITY_TEXT, metallicText, set, div, clamp } from "./theme.js";
 
 const Z_OVERLAY = 2147483000;
-const Z_BADGE = 2147482900;
-
-function set(node, css) {
-  for (const k of Object.keys(css)) node.style.setProperty(k, css[k], "important");
-}
-
-function div(doc, text) {
-  const n = doc.createElement("div");
-  if (text !== undefined) n.textContent = text;
-  return n;
-}
-
-function clamp(v, min, max) {
-  return Math.max(min, Math.min(max, v));
-}
 
 export function createOverlay({ doc, win, assetBase, artBase, animate = true, logger }) {
   let overlay = null;
@@ -438,7 +390,7 @@ export function createOverlay({ doc, win, assetBase, artBase, animate = true, lo
         });
         rb.addEventListener("mouseleave", () => {
           rb.style.setProperty("transform", "scale(1)", "important");
-          rb.style.setProperty("background", "radial-gradient(circle at 50% 34%, rgba(44,54,72,0.95), rgba(10,14,22,0.95))", "important");
+          rb.style.setProperty("filter", `drop-shadow(0 0 6px ${meta.color}55)`, "important");
         });
       }
 
