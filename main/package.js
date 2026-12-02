@@ -92,8 +92,17 @@ export function createPackage({ lib, game, ui, get, ai, _status }) {
       const st = document.createElement("style");
       st.id = "wdh-skill-style";
       st.textContent =
-        ".wdh-hex-name{color:#e9be5c!important;font-family:yuanli,xinwei,serif!important;" +
-        "text-shadow:0 0 8px rgba(233,190,92,0.45)!important;}" +
+        ".wdh-hex-name{font-family:yuanli,xinwei,serif!important;font-weight:700!important;" +
+        "-webkit-background-clip:text!important;background-clip:text!important;" +
+        "-webkit-text-fill-color:transparent!important;color:transparent!important;}" +
+        ".wdh-hex-silver{background:linear-gradient(178deg,#ffffff,#eef4fb 30%,#a9b6c8 60%,#eaf1fa)!important;" +
+        "filter:drop-shadow(0 1px 3px rgba(0,0,0,0.95))!important;}" +
+        ".wdh-hex-gold{background:linear-gradient(178deg,#fffdf0,#ffefb8 26%,#e0ac3d 58%,#ffe9a8)!important;" +
+        "filter:drop-shadow(0 1px 3px rgba(0,0,0,0.95)) drop-shadow(0 0 6px rgba(233,190,92,0.35))!important;}" +
+        ".wdh-hex-prismatic{background:linear-gradient(100deg,#8ce0ff,#b28cff 25%,#ff8ad4 50%,#ffd98a 75%,#8ce0ff)!important;" +
+        "background-size:200% auto!important;animation:wdhPrismFlow 6s linear infinite!important;" +
+        "filter:drop-shadow(0 1px 3px rgba(0,0,0,0.95))!important;}" +
+        "@keyframes wdhPrismFlow{0%{background-position:0% 50%}100%{background-position:200% 50%}}" +
         ".wdh-hex-desc{color:#d9c9a3!important;}";
       (document.head || document.documentElement).appendChild(st);
     }
@@ -129,7 +138,8 @@ export function createPackage({ lib, game, ui, get, ai, _status }) {
       if (!id) continue;
       const name = lib.translate[id];
       if (name && String(name).indexOf("wdh-hex-name") < 0 && !/^<img/i.test(String(name))) {
-        lib.translate[id] = `<span class="wdh-hex-name">${name}</span>`;
+        const rarity = h.rarity === "prismatic" ? "prismatic" : h.rarity === "gold" ? "gold" : "silver";
+        lib.translate[id] = `<span class="wdh-hex-name wdh-hex-${rarity}">${name}</span>`;
         n++;
       }
       const info = lib.translate[id + "_info"];

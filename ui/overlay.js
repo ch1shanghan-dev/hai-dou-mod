@@ -8,6 +8,36 @@
 import { RARITY_META } from "../core/pool.js";
 
 const FONT_TITLE = '"WDH MaShan", yuanli, xinwei, "STKaiti", kaiti, serif';
+
+// 稀有度文字质感：银 = 冷银金属，金 = 暖金，棱彩 = 流动彩虹。
+// 用 background-clip:text 做渐变字，再用 drop-shadow 压出厚度。
+const RARITY_TEXT = {
+  silver: {
+    background: "linear-gradient(178deg, #ffffff 0%, #eef4fb 20%, #c6d2e1 44%, #93a0b2 62%, #eaf1fa 84%, #ffffff 100%)",
+    shadow: "drop-shadow(0 1px 0 rgba(255,255,255,0.45)) drop-shadow(0 2px 6px rgba(0,0,0,0.9))"
+  },
+  gold: {
+    background: "linear-gradient(178deg, #fffdf0 0%, #ffefb8 18%, #f5cf6a 42%, #cf9a2f 62%, #ffe9a8 84%, #fffdf0 100%)",
+    shadow: "drop-shadow(0 1px 0 rgba(255,248,220,0.5)) drop-shadow(0 2px 7px rgba(0,0,0,0.9))"
+  },
+  prismatic: {
+    background: "linear-gradient(100deg, #7ce4ff 0%, #c08bff 20%, #ff7ac8 40%, #ffd063 60%, #7ce4ff 80%, #c08bff 100%)",
+    shadow: "drop-shadow(0 1px 0 rgba(255,255,255,0.4)) drop-shadow(0 2px 8px rgba(0,0,0,0.9))"
+  }
+};
+
+function metallicText(node, rarity) {
+  const style = RARITY_TEXT[rarity] || RARITY_TEXT.silver;
+  node.style.setProperty("background", style.background, "important");
+  node.style.setProperty("background-size", "200% auto", "important");
+  node.style.setProperty("-webkit-background-clip", "text", "important");
+  node.style.setProperty("background-clip", "text", "important");
+  node.style.setProperty("-webkit-text-fill-color", "transparent", "important");
+  node.style.setProperty("color", "transparent", "important");
+  node.style.setProperty("filter", style.shadow, "important");
+  if (rarity === "prismatic") node.classList.add("wdh-prism-flow");
+  return node;
+}
 const FONT_BODY = '"Noto Serif SC", "Source Han Serif SC", "Songti SC", simsun, serif';
 const FONT_UI = '"Microsoft YaHei", "PingFang SC", system-ui, sans-serif';
 
@@ -45,7 +75,9 @@ export function createOverlay({ doc, win, assetBase, artBase, animate = true, lo
       style.textContent =
         '@font-face{font-family:"WDH MaShan";' +
         `src:url("${url("assets/fonts/mashanzheng.woff2")}") format("woff2");` +
-        "font-weight:400;font-style:normal;font-display:swap;}";
+        "font-weight:400;font-style:normal;font-display:swap;}" +
+        "@keyframes wdhPrismFlow{0%{background-position:0% 50%}100%{background-position:200% 50%}}" +
+        ".wdh-prism-flow{animation:wdhPrismFlow 6s linear infinite}";
       (doc.head || doc.documentElement).appendChild(style);
       if (doc.fonts && doc.fonts.load) doc.fonts.load('24px "WDH MaShan"', "符文").catch(() => {});
     } catch (e) {
@@ -186,15 +218,14 @@ export function createOverlay({ doc, win, assetBase, artBase, animate = true, lo
       "line-height": `${nameH}px`,
       "font-family": FONT_TITLE,
       "font-size": `${nameFont}px`,
-      "font-weight": "400",
+      "font-weight": "700",
       "text-align": "center",
-      color: "#f6ead0",
-      "text-shadow": `0 2px 10px rgba(0,0,0,0.9), 0 0 18px ${meta.color}44`,
       "z-index": "2",
       overflow: "hidden",
       "white-space": "nowrap",
       "text-overflow": "ellipsis"
     });
+    metallicText(name, hex.rarity);
     card.appendChild(name);
 
     const descTop = nameTop + nameH + Math.round(m.cardH * 0.022);
