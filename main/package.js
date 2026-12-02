@@ -125,14 +125,16 @@ export function createPackage({ lib, game, ui, get, ai, _status }) {
 
   // 复用技能的效果文案不写死，运行时从引擎取（动态描述、poptip 都能正确解析）。
   function describe(hex, player) {
-    if (!hex.skill) return hex;
-    let text = "";
-    try {
-      if (get.skillInfoTranslation) text = get.skillInfoTranslation(hex.skill, player) || "";
-    } catch (e) {
-      text = "";
+    // 自撰符文（Sheet2）自带文案，直接用，别被引擎翻译覆盖成空。
+    let text = hex.text || "";
+    if (!text && hex.skill) {
+      try {
+        if (get.skillInfoTranslation) text = get.skillInfoTranslation(hex.skill, player) || "";
+      } catch (e) {
+        text = "";
+      }
+      if (!text) text = lib.translate[hex.skill + "_info"] || "";
     }
-    if (!text) text = lib.translate[hex.skill + "_info"] || "";
     text = String(text)
       .replace(/⟦([^⟧]+)⟧/g, "【$1】")
       .replace(/<[^>]+>/g, "")

@@ -5,7 +5,7 @@
  */
 
 import { RARITY_META } from "../core/pool.js";
-import { FONT_TITLE, FONT_BODY, FONT_UI, RARITY_TEXT, metallicText, set, div, clamp } from "./theme.js";
+import { FONT_TITLE, FONT_BODY, FONT_UI, set, div, clamp } from "./theme.js";
 
 const Z_OVERLAY = 2147483000;
 
@@ -223,7 +223,18 @@ export function createOverlay({ doc, win, assetBase, artBase, audio = {}, animat
       "white-space": "nowrap",
       "text-overflow": "ellipsis"
     });
-    metallicText(name, hex.rarity);
+    // 实机实测：background-clip 渐变字在无名杀里会变成黑字描边，弃用。
+    // 改实色 + 光晕，三档稀有度靠颜色区分，笔画清晰。
+    const ink = {
+      silver: "#f4f8ff",
+      gold: "#ffdf99",
+      prismatic: "#bdeaff"
+    }[hex.rarity] || "#f4f8ff";
+    name.style.setProperty("-webkit-text-fill-color", ink, "important");
+    name.style.setProperty("color", ink, "important");
+    name.style.setProperty("background", "none", "important");
+    name.style.setProperty("text-shadow",
+      `0 2px 0 rgba(0,0,0,0.9), 0 0 14px ${ink}aa, 0 0 28px ${ink}55`, "important");
     card.appendChild(name);
 
     const descTop = nameTop + nameH + Math.round(m.cardH * 0.022);
