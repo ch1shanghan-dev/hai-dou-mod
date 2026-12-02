@@ -195,7 +195,7 @@ export function createPackage({ lib, game, ui, get, ai, _status }) {
     for (const target of list) {
       if (!run.claimRound(target, round)) continue;
       const isMe = target === game.me;
-      const excluded = () => new Set([...run.seen, ...run.ownedIds(target)]);
+      const excluded = () => new Set([...run.seenOf(target), ...run.ownedIds(target)]);
       // 武将本身已有该技能时不该再出现（会变成空抽）。
       const caster = (h) => !(target.hasSkill && target.hasSkill(h.skill || h.id));
       const roll = () => pool.candidates(rarity, excluded(), 3, caster).map((h) => describe(h, target));
@@ -240,8 +240,14 @@ export function createPackage({ lib, game, ui, get, ai, _status }) {
       const produced = [];
       for (let i = 0; i < rule.count; i++) {
         const r = rule.rarity || pool.pickRarity(round, rarityHistory);
-        const list = pool.candidates(r, new Set([...run.seen, ...run.ownedIds(player)]), 1);
-        if (list.length && run.grant(player, list[0]).ok) produced.push(list[0]);
+        const list = pool.candidates(r, new Set([...run.seenOf(player), ...run.ownedIds(player)]), 1);
+        if (!list.length) break;
+        const res = run.grant(player, list[0]);
+        if (!res.ok) {
+          logger.warn("质变产出时槽位不足", { 已产出: produced.length, 需要: rule.count });
+          break;
+        }
+        produced.push(list[0]);
       }
       if (player === game.me) game.log(`【${hex.name}】转变为 ${produced.map((h) => h.name).join("、") || "无"}`);
       produced.forEach((h) => addSkill(player, h));

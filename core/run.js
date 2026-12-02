@@ -9,7 +9,9 @@ export const GRANT_ROUNDS = [1, 2, 3, 4, 5];
 
 export function createRun(logger) {
   const states = new Map(); // key -> { slots: Array(6), granted: Set<round> }
-  const seen = new Set(); // 全局已出过的海克斯 id
+  // 玩家独立的"已见过"集合：规则上一个符文只对同一个人不重复，
+  // 全局共享会让 8 人局 40 次抽取迅速抽干池子。
+  const seenBy = new Map();
 
   function keyOf(player) {
     if (!player) return "global";
@@ -18,15 +20,22 @@ export function createRun(logger) {
 
   function reset() {
     states.clear();
-    seen.clear();
+    seenBy.clear();
   }
 
   function stateOf(player) {
     const k = keyOf(player);
     if (!states.has(k)) {
       states.set(k, { slots: new Array(SLOT_COUNT).fill(null), granted: new Set() });
+      seenBy.set(k, new Set());
     }
     return states.get(k);
+  }
+
+  function seenOf(player) {
+    const k = keyOf(player);
+    if (!seenBy.has(k)) seenBy.set(k, new Set());
+    return seenBy.get(k);
   }
 
   // 返回 true 表示本轮还没发过，可以发（并立即占位，防并发重复触发）。
@@ -48,7 +57,7 @@ export function createRun(logger) {
     const idx = st.slots.findIndex((v) => v === null);
     if (idx < 0) return { ok: false, reason: "slots-full", hex };
     st.slots[idx] = hex;
-    seen.add(hex.id);
+    seenOf(player).add(hex.id);
     logger && logger.info("获得符文", { player: keyOf(player), slot: idx + 1, name: hex.name });
     return { ok: true, slot: idx, hex };
   }
@@ -61,5 +70,5 @@ export function createRun(logger) {
     return new Set(stateOf(player).slots.filter(Boolean).map((h) => h.id));
   }
 
-  return { SLOT_COUNT, GRANT_ROUNDS, reset, claimedRound, claimRound, grant, slotsOf, ownedIds, seen, keyOf };
+  return { SLOT_COUNT, GRANT_ROUNDS, reset, claimedRound, claimRound, grant, slotsOf, ownedIds, seenOf, keyOf };
 }

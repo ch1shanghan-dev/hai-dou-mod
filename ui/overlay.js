@@ -307,7 +307,9 @@ export function createOverlay({ doc, win, assetBase, artBase, audio = {}, animat
 
 
     let resolved = false;
-    let rerolled = false;
+    // 每张卡各自只能重随一次：3 张卡上限 3 次。用槽位数组记录，
+    // 因为重随会重建卡片节点，标记在 DOM 上会随之丢失（之前无限重随的根因）。
+    const usedSlots = [false, false, false];
     let cards = [];
 
     const finish = (hex) => {
@@ -321,7 +323,7 @@ export function createOverlay({ doc, win, assetBase, artBase, audio = {}, animat
         c.style.setProperty("transform", c === hex.card ? "scale(1.02)" : "scale(0.96)", "important");
       });
       win.setTimeout(() => {
-        closeSelection();
+        closeSelection(true);   // 只拆界面，不碰 Promise
         if (done) done(hex.data);
       }, 160);
     };
@@ -395,12 +397,16 @@ export function createOverlay({ doc, win, assetBase, artBase, audio = {}, animat
         rb.appendChild(svg2);
         overlay.appendChild(rb);
         card.__rerollBtn = rb;
+        // 这个槽位已经重随过：新按钮直接灰掉，不能用
+        if (usedSlots[i]) {
+          set(rb, { opacity: "0.22", cursor: "default" });
+        }
       }
 
       if (rb) {
         rb.addEventListener("click", (e) => {
           e.stopPropagation();
-          if (resolved || rb.__used) return;
+          if (resolved || usedSlots[i]) return;
           play("reroll");
           // 排除另外两张 + 这张自己，重随必定换人
           const others = cards
@@ -408,17 +414,18 @@ export function createOverlay({ doc, win, assetBase, artBase, audio = {}, animat
             .map((c) => c.__data && c.__data.id)
             .concat(card.__data && card.__data.id ? [card.__data.id] : []);
           const next = onRerollOne(i, others);
+          // 无论成功与否，这个槽位的重随机会都用掉了。
+          usedSlots[i] = true;
           if (!next) {
-            rb.style.setProperty("opacity", "0.25", "important");
-            rb.__used = true;
+            rb.style.setProperty("opacity", "0.22", "important");
+            rb.style.setProperty("cursor", "default", "important");
             return;
           }
-          rb.__used = true;
           replaceCard(i, next);
         });
         rb.addEventListener("mouseenter", (e) => {
           e.stopPropagation();
-          if (rb.__used) return;
+          if (usedSlots[i]) return;
           rb.style.setProperty("transform", "scale(1.18) rotate(-12deg)", "important");
           rb.style.setProperty("filter", `drop-shadow(0 0 12px ${meta.color}cc)`, "important");
         });
@@ -457,7 +464,13 @@ export function createOverlay({ doc, win, assetBase, artBase, audio = {}, animat
     const onKey = (e) => {
       const idx = ["1", "2", "3"].indexOf(e.key);
       if (idx >= 0 && cards[idx]) cards[idx].click();
-      if (e.key === "Escape") closeSelection();
+      // 必须选一个才会继续；Esc 不再关闭（否则 Promise 永不 resolve，整局卡死）
+      if (e.key === "Escape") {
+        if (cards[0]) {
+          cards[0].style.setProperty("filter", "brightness(1.25)", "important");
+          win.setTimeout(() => cards[0] && cards[0].style.setProperty("filter", "", "important"), 180);
+        }
+      }
     };
     win.addEventListener("keydown", onKey);
 
@@ -473,11 +486,19 @@ export function createOverlay({ doc, win, assetBase, artBase, audio = {}, animat
     });
   }
 
-  function closeSelection() {
+  function closeSelection(silent) {
     if (pending && pending.onKey) win.removeEventListener("keydown", pending.onKey);
     if (pending && pending.timer) win.clearTimeout(pending.timer);
     if (overlay && overlay.parentNode) overlay.parentNode.removeChild(overlay);
     overlay = null;
+    // 关键：把等待中的 Promise 收掉，否则对局会永远停在这里。
+    // silent=true 表示调用方自己会 resolve（finish 流程），这里不要抢答。
+    if (!silent && pending && pending.resolve) {
+      const r = pending.resolve;
+      pending = null;
+      r(null);
+      return;
+    }
     pending = null;
   }
 
