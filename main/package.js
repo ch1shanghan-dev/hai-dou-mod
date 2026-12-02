@@ -103,7 +103,7 @@ export function createPackage({ lib, game, ui, get, ai, _status }) {
         "background-size:200% auto!important;animation:wdhPrismFlow 6s linear infinite!important;" +
         "filter:drop-shadow(0 1px 3px rgba(0,0,0,0.95))!important;}" +
         "@keyframes wdhPrismFlow{0%{background-position:0% 50%}100%{background-position:200% 50%}}" +
-        ".wdh-hex-desc{color:#d9c9a3!important;}";
+        "";
       (document.head || document.documentElement).appendChild(st);
     }
 
@@ -141,10 +141,6 @@ export function createPackage({ lib, game, ui, get, ai, _status }) {
         const rarity = h.rarity === "prismatic" ? "prismatic" : h.rarity === "gold" ? "gold" : "silver";
         lib.translate[id] = `<span class="wdh-hex-name wdh-hex-${rarity}">${name}</span>`;
         n++;
-      }
-      const info = lib.translate[id + "_info"];
-      if (info && String(info).indexOf("wdh-hex-desc") < 0) {
-        lib.translate[id + "_info"] = `<span class="wdh-hex-desc">${info}</span>`;
       }
     }
     logger.info("技能样式已标记", n);
@@ -234,7 +230,18 @@ export function createPackage({ lib, game, ui, get, ai, _status }) {
       }
 
       logger.info("等待选择", { round, rarity, candidates: candidates.map((h) => h.name) });
-      const chosen = await overlay.openSelection({ round, rarity, candidates, onReroll: roll });
+      // 逐张重随：只换这一张，同稀有度，排除已选/已见/另外两张
+      const rerollOne = (index, others) => {
+        const used = new Set([...excluded(), ...(others || [])]);
+        const list = pool.candidates(rarity, used, 1, caster);
+        return list.length ? describe(list[0], target) : null;
+      };
+      const chosen = await overlay.openSelection({
+        round,
+        rarity,
+        candidates,
+        onRerollOne: rerollOne
+      });
       if (!chosen) {
         logger.warn("未获得选择结果", { round });
         continue;
