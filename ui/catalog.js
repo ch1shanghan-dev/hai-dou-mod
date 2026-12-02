@@ -20,7 +20,7 @@ export function createCatalog({ doc, win, assetBase, artBase, logger }) {
 
   function buildCard(item) {
     const meta = RARITY_META[item.rarity] || RARITY_META.silver;
-    const W = Math.round(clamp(win.innerWidth * 0.12, 120, 172));
+    const W = Math.round(clamp(win.innerWidth * 0.16, 150, 220));
     const H = Math.round(W / 0.621);
     const card = div(doc);
     set(card, {
@@ -38,9 +38,18 @@ export function createCatalog({ doc, win, assetBase, artBase, logger }) {
     });
 
     // 原画（顶部，羽化到卡底）
-    if (item.art) {
+    if (item.icon) {
+      const ic = div(doc);
+      const artH = Math.round(H * 0.42);
+      set(ic, {
+        position: "absolute", left: "0", top: "0", width: "100%", height: `${artH}px`,
+        background: `url("${url("assets/icons/" + item.icon)}") center/contain no-repeat`,
+        "z-index": "1"
+      });
+      card.appendChild(ic);
+    } else if (item.art) {
       const art = div(doc);
-      const artH = Math.round(H * 0.38);
+      const artH = Math.round(H * 0.42);
       set(art, {
         position: "absolute",
         left: "0",
@@ -60,7 +69,7 @@ export function createCatalog({ doc, win, assetBase, artBase, logger }) {
 
     // 名字
     const name = div(doc, item.name || "");
-    const nameTop = Math.round(H * 0.4);
+    const nameTop = Math.round(H * 0.43);
     set(name, {
       position: "absolute",
       left: "6px",
@@ -77,7 +86,12 @@ export function createCatalog({ doc, win, assetBase, artBase, logger }) {
       "text-overflow": "ellipsis",
       "z-index": "2"
     });
-    metallicText(name, item.rarity);
+    // 图鉴里名字必须一眼看清：实色 + 发光，不用渐变字（渐变在小字号下会糊）
+    const ink = { silver: "#f2f7ff", gold: "#ffd98a", prismatic: "#b9e8ff" }[item.rarity] || "#f2f7ff";
+    name.style.setProperty("-webkit-text-fill-color", ink, "important");
+    name.style.setProperty("color", ink, "important");
+    name.style.setProperty("background", "none", "important");
+    name.style.setProperty("text-shadow", `0 1px 0 #000, 0 0 10px ${ink}88, 0 2px 6px #000`, "important");
     card.appendChild(name);
 
     // 描述
@@ -159,7 +173,9 @@ export function createCatalog({ doc, win, assetBase, artBase, logger }) {
 
     const title = div(doc, "海克斯图鉴");
     set(title, { "font-family": FONT_TITLE, "font-size": `${clamp(W * 0.024, 18, 28)}px`, "font-weight": "700", "margin-right": "20px" });
-    metallicText(title, "gold");
+    title.style.setProperty("-webkit-text-fill-color", "#ffd98a", "important");
+    title.style.setProperty("color", "#ffd98a", "important");
+    title.style.setProperty("text-shadow", "0 0 18px rgba(255,217,138,0.5)", "important");
     header.appendChild(title);
 
     // 稀有度筛选

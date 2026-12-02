@@ -15,6 +15,7 @@ import { createRun, SLOT_COUNT } from "../core/run.js";
 const VERSION = "0.1.0";
 
 const TRANSMUTE = {
+  HDZ_CHAOS_MORPH: { count: 2, rarity: null },
   TRANSMUTE_CHAOS_RUNE: { count: 2, rarity: null },
   TRANSMUTE_PRISMATIC_RUNE: { count: 1, rarity: "prismatic" },
   TRANSMUTE_GOLD_HEX: { count: 1, rarity: "gold" }
@@ -39,17 +40,18 @@ export function createPackage({ lib, game, ui, get, ai, _status }) {
       config = createConfig(lib, logger);
       logger.setEnabled(false);
 
-      const [skillMod, poolMod, runMod, uiMod, fxMod, catMod] = await Promise.all([
+      const [skillMod, sheet2Mod, poolMod, runMod, uiMod, fxMod, catMod] = await Promise.all([
         import("../data/skills.js"),
+        import("../data/sheet2.js"),
         import("../core/pool.js"),
         import("../core/run.js"),
         import("../ui/overlay.js"),
-        import("../systems/effects.js"),
+        import("../systems/sheet2.js"),
         import("../ui/catalog.js")
       ]);
 
       // 只进池"技能复用型"符文。data/hextechs.js 里的自撰文案暂时搁置，仅留档不加载。
-      const all = (skillMod.SKILL_HEXTECHS || []).slice();
+      const all = (skillMod.SKILL_HEXTECHS || []).concat(sheet2Mod.SHEET2_HEXTECHS || []);
       pool = poolMod.createPool(all);
       run = runMod.createRun(logger);
       catalog = catMod.createCatalog({
@@ -59,15 +61,19 @@ export function createPackage({ lib, game, ui, get, ai, _status }) {
         artBase: (lib.assetURL || "") + "image/character/",
         logger
       });
+      const assetBase = (lib.assetURL || "") + "extension/无名海斗/";
       overlay = uiMod.createOverlay({
         doc: document,
         win: window,
-        assetBase: (lib.assetURL || "") + "extension/无名海斗/",
-        // 图标直接用引擎里的武将原画，不额外打包图片。
+        assetBase,
         artBase: (lib.assetURL || "") + "image/character/",
+        audio: {
+          select: encodeURI(assetBase + "assets/audio/select.wav"),
+          reroll: encodeURI(assetBase + "assets/audio/reroll.wav")
+        },
         logger
       });
-      effects = fxMod.HDZEffects ? fxMod.HDZEffects.buildEffects({ lib, game, get, logger }) : null;
+      effects = fxMod.HDZSheet2 ? fxMod.HDZSheet2.build({ lib, game, get, logger }) : null;
 
       registerSkills();
       logger.info("载入完成", { pool: pool.size, version: VERSION });

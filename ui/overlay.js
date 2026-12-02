@@ -9,7 +9,21 @@ import { FONT_TITLE, FONT_BODY, FONT_UI, RARITY_TEXT, metallicText, set, div, cl
 
 const Z_OVERLAY = 2147483000;
 
-export function createOverlay({ doc, win, assetBase, artBase, animate = true, logger }) {
+export function createOverlay({ doc, win, assetBase, artBase, audio = {}, animate = true, logger }) {
+  // 音效走 <audio>，短促且可并发；加载失败静默降级。
+  function play(kind) {
+    const src = audio[kind];
+    if (!src) return;
+    try {
+      const a = doc.createElement("audio");
+      a.src = src;
+      a.volume = kind === "reroll" ? 0.5 : 0.65;
+      const p = a.play();
+      if (p && p.catch) p.catch(() => {});
+    } catch (e) {
+      /* 音效不可用时不影响游戏 */
+    }
+  }
   let overlay = null;
   let pending = null;
 
@@ -138,8 +152,15 @@ export function createOverlay({ doc, win, assetBase, artBase, animate = true, lo
       "z-index": "2",
       overflow: "hidden"
     };
-    if (hex.art) {
-      // 原画当图标：正方形裁切 + 四边羽化到卡底色（不用生成新图片，换图只改数据）。
+    if (hex.icon) {
+      // 自撰符文：用专门设计的图标（放扩展自己的 assets/icons/）
+      const src = `${assetBase}assets/icons/${hex.icon}`;
+      set(icon, Object.assign({}, iconBase, {
+        background: `url("${src}") center/contain no-repeat`,
+        filter: "drop-shadow(0 2px 10px rgba(0,0,0,0.8))"
+      }));
+    } else if (hex.art) {
+      // 复用技能：武将原画裁正方形 + 四边羽化
       const src = `${artBase || ""}${hex.art}`;
       set(icon, Object.assign({}, iconBase, {
         background:
@@ -300,6 +321,7 @@ export function createOverlay({ doc, win, assetBase, artBase, animate = true, lo
       card.__data = hex;
       card.addEventListener("click", () => {
         if (resolved) return;
+        play("select");
         card.style.setProperty("transform", "translateY(-6px) scale(1.01)", "important");
         card.style.setProperty("filter", "brightness(1.12)", "important");
         finish({ data: hex, card });
@@ -368,6 +390,7 @@ export function createOverlay({ doc, win, assetBase, artBase, animate = true, lo
         rb.addEventListener("click", (e) => {
           e.stopPropagation();
           if (resolved || rb.__used) return;
+          play("reroll");
           // 排除另外两张 + 这张自己，重随必定换人
           const others = cards
             .filter((c) => c && c !== card)
