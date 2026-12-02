@@ -24,3 +24,6 @@ tests/
 
 # 预览截图
 dev/
+
+# 字体只发布 woff2
+assets/fonts/*.ttf
