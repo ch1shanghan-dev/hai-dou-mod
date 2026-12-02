@@ -31,7 +31,6 @@
     // 每名其他角色各限一次，当你造成伤害时，令此伤害+1，并增加1点体力上限。
     // 用 storage 记录"本轮已对谁触发过"，roundStart 清理（引擎没有 per-target round 机制）。
     skills.HDZ_STEEL_HEART = {
-      intro: "每名其他角色各限一次，当你造成伤害时，令此伤害+1，并增加1点体力上限。",
       trigger: { source: "damageBegin1" },
       forced: true,
       direct: true,
@@ -63,11 +62,11 @@
       }
     };
     translate.HDZ_STEEL_HEART = "钢化你心";
+    translate.HDZ_STEEL_HEART_info = "每名其他角色各限一次，当你造成伤害时，令此伤害+1，并增加1点体力上限。";
 
     // ---------- 2. 双刀流（棱彩）----------
     // 你的【杀】额外结算一次。
     skills.HDZ_DOUBLE_BLADE = {
-      intro: "你的【杀】额外结算一次。",
       trigger: { player: "useCard" },
       forced: true,
       direct: true,
@@ -81,6 +80,7 @@
       }
     };
     translate.HDZ_DOUBLE_BLADE = "双刀流";
+    translate.HDZ_DOUBLE_BLADE_info = "你的【杀】额外结算一次。";
 
     // ---------- 3. 混沌质变（棱彩）----------
     // 由发放流程处理（自身不占槽，产出两个随机阶位符文），不注册普通技能。
@@ -89,8 +89,8 @@
     // ---------- 4. 逃跑计划（白银）----------
     // 限定技。当你的体力值变化为1时，你获得2点护甲。
     skills.HDZ_ESCAPE_PLAN = {
-      intro: "限定技。当你的体力值变化为1时，你获得2点护甲。",
       limited: true,
+      mark: false,
       trigger: { player: "changeHp" },
       forced: true,
       direct: true,
@@ -104,11 +104,11 @@
       }
     };
     translate.HDZ_ESCAPE_PLAN = "逃跑计划";
+    translate.HDZ_ESCAPE_PLAN_info = "限定技。当你的体力值变化为1时，你获得2点护甲。";
 
     // ---------- 5. 防护面纱（白银）----------
     // 准备阶段，若你的判定区有牌，则随机移去一张。
     skills.HDZ_PROTECTIVE_VEIL = {
-      intro: "准备阶段，若你的判定区有牌，则随机移去一张。",
       trigger: { player: "phaseBegin" },
       forced: true,
       direct: true,
@@ -125,11 +125,11 @@
       }
     };
     translate.HDZ_PROTECTIVE_VEIL = "防护面纱";
+    translate.HDZ_PROTECTIVE_VEIL_info = "准备阶段，若你的判定区有牌，则随机移去一张。";
 
     // ---------- 6. 有始有终（黄金）----------
     // 你对满血的角色造成伤害时摸一张牌；你对半血以下的角色造成伤害时，伤害+1。
     skills.HDZ_BEGIN_END = {
-      intro: "你对满血的角色造成伤害时摸一张牌；你对半血以下的角色造成伤害时，伤害+1。",
       trigger: { source: "damageBegin1" },
       forced: true,
       direct: true,
@@ -149,12 +149,12 @@
       }
     };
     translate.HDZ_BEGIN_END = "有始有终";
+    translate.HDZ_BEGIN_END_info = "你对满血的角色造成伤害时摸一张牌；你对半血以下的角色造成伤害时，伤害+1。";
 
     // ---------- 7. 捐赠（黄金）----------
     // 你立即摸十张牌，且这些牌不计入你的手牌上限。
     // mod.ignoredHandcard：collab.js oldianbu:735 原生范式，给牌加 gaintag 后豁免上限。
     skills.HDZ_DONATION = {
-      intro: "你立即摸十张牌，且这些牌不计入你的手牌上限。",
       trigger: { player: "phaseBegin" },
       forced: true,
       direct: true,
@@ -193,12 +193,12 @@
       }
     };
     translate.HDZ_DONATION = "捐赠";
+    translate.HDZ_DONATION_info = "你立即摸十张牌，且这些牌不计入你的手牌上限。";
 
     // ---------- 8~10. 面包三兄弟（黄金）----------
     // 每回合限一次，你使用对应类型牌后，摸两张牌。
     function bread(name, type, id) {
       skills[id] = {
-        intro: "每回合限一次，你使用" + type + "牌后，摸两张牌。",
         trigger: { player: "useCardEffectEnd" },
         forced: true,
         direct: true,
@@ -218,6 +218,7 @@
         }
       };
       translate[id] = name;
+      translate[id + "_info"] = "每回合限一次，你使用" + type + "牌后，摸两张牌。";
     }
     bread("面包和黄油", "basic", "HDZ_BREAD_BUTTER");
     bread("面包和果酱", "trick", "HDZ_BREAD_JAM");
