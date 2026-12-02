@@ -15,3 +15,12 @@ Thumbs.db
 
 # 发布包
 *.zip
+
+# 表格与临时导出（本地用，不进仓库）
+*.xlsx
+*.xls
+_sheet_dump.txt
+tests/
+
+# 预览截图
+dev/
