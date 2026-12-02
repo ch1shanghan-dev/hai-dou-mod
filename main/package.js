@@ -36,10 +36,9 @@ export function createPackage({ lib, game, ui, get, ai, _status }) {
     if (booted) return booted;
     booted = (async () => {
       config = createConfig(lib, logger);
-      logger.setEnabled(!!config.get("debug"));
+      logger.setEnabled(false);
 
-      const [dataMod, skillMod, poolMod, runMod, uiMod, fxMod] = await Promise.all([
-        import("../data/hextechs.js"),
+      const [skillMod, poolMod, runMod, uiMod, fxMod] = await Promise.all([
         import("../data/skills.js"),
         import("../core/pool.js"),
         import("../core/run.js"),
@@ -47,8 +46,8 @@ export function createPackage({ lib, game, ui, get, ai, _status }) {
         import("../systems/effects.js")
       ]);
 
-      // 自有符文 + 复用引擎技能，合成一个池子。
-      const all = [...dataMod.HEXTECHS, ...(skillMod.SKILL_HEXTECHS || [])];
+      // 只进池"技能复用型"符文。data/hextechs.js 里的自撰文案暂时搁置，仅留档不加载。
+      const all = (skillMod.SKILL_HEXTECHS || []).slice();
       pool = poolMod.createPool(all);
       run = runMod.createRun(logger);
       overlay = uiMod.createOverlay({
@@ -62,6 +61,7 @@ export function createPackage({ lib, game, ui, get, ai, _status }) {
       effects = fxMod.HDZEffects ? fxMod.HDZEffects.buildEffects({ lib, game, get, logger }) : null;
 
       registerSkills();
+      decorateSkillTranslations(skillMod.SKILL_HEXTECHS || []);
       logger.info("载入完成", { pool: pool.size, version: VERSION });
     })();
     return booted;
@@ -87,6 +87,17 @@ export function createPackage({ lib, game, ui, get, ai, _status }) {
       }
     };
 
+    // 海克斯技能在武将牌上要和原版技能区分开：名字走金色+隶书，详情文字走暖色。
+    if (!document.getElementById("wdh-skill-style")) {
+      const st = document.createElement("style");
+      st.id = "wdh-skill-style";
+      st.textContent =
+        ".wdh-hex-name{color:#e9be5c!important;font-family:yuanli,xinwei,serif!important;" +
+        "text-shadow:0 0 8px rgba(233,190,92,0.45)!important;}" +
+        ".wdh-hex-desc{color:#d9c9a3!important;}";
+      (document.head || document.documentElement).appendChild(st);
+    }
+
     if (effects) {
       const all = Object.assign({}, effects.skills);
       const tr = Object.assign({}, effects.translate);
@@ -96,6 +107,7 @@ export function createPackage({ lib, game, ui, get, ai, _status }) {
       for (const [id, text] of Object.entries(tr)) {
         if (!lib.translate[id]) lib.translate[id] = text;
       }
+
       // 扩展在 content 之后注册技能，需要补一次引擎编译，round/limited 才生效。
       for (const id of Object.keys(all)) {
         try {
@@ -106,6 +118,26 @@ export function createPackage({ lib, game, ui, get, ai, _status }) {
       }
       logger.info("效果技能已注册", Object.keys(all).length);
     }
+  }
+
+  // 给"复用型技能"套上视觉标记，让它在武将牌上一眼区别于原版技能。
+  // 只改显示文本，不动技能 id 与判定逻辑。
+  function decorateSkillTranslations(list) {
+    let n = 0;
+    for (const h of list) {
+      const id = h && h.skill;
+      if (!id) continue;
+      const name = lib.translate[id];
+      if (name && String(name).indexOf("wdh-hex-name") < 0 && !/^<img/i.test(String(name))) {
+        lib.translate[id] = `<span class="wdh-hex-name">${name}</span>`;
+        n++;
+      }
+      const info = lib.translate[id + "_info"];
+      if (info && String(info).indexOf("wdh-hex-desc") < 0) {
+        lib.translate[id + "_info"] = `<span class="wdh-hex-desc">${info}</span>`;
+      }
+    }
+    logger.info("技能样式已标记", n);
   }
 
   // 复用技能的效果文案不写死，运行时从引擎取（动态描述、poptip 都能正确解析）。
@@ -129,7 +161,14 @@ export function createPackage({ lib, game, ui, get, ai, _status }) {
   function participants() {
     const players = (game.players || []).filter((p) => p);
     if (!players.length) return [];
-    const mode = config ? config.get("participantMode") : "playerOnly";
+    // 实时读引擎配置：设置里改完立刻生效，不用重开。
+    let mode = config ? config.get("participantMode") : "playerOnly";
+    try {
+      const live = lib.config["extension_无名海斗_participantMode"];
+      if (live) mode = live;
+    } catch (e) {
+      /* 读不到就用启动时的快照 */
+    }
     if (mode === "all") return players;
     return players.filter((p) => p === game.me);
   }
@@ -156,36 +195,42 @@ export function createPackage({ lib, game, ui, get, ai, _status }) {
     }
 
     if (!run.GRANT_ROUNDS.includes(round)) return;
-    // 同一轮里每个角色都会触发一次，靠轮次占位去重。
-    if (!run.claimRound(me, round)) return;
 
+    // 同一轮全场稀有度相同：先定稀有度，再发给所有参与者。
     const rarity = pool.pickRarity(round, rarityHistory);
     rarityHistory.push(rarity);
+    logger.info("本轮稀有度", { round, rarity });
 
-    const excluded = () => new Set([...run.seen, ...run.ownedIds(me)]);
-    // 玩家武将本身已有该技能时不该再出现（会变成空抽）。
-    const caster = (h) => !(me.hasSkill && me.hasSkill(h.skill || h.id));
-    let candidates = pool.candidates(rarity, excluded(), 3, caster).map((h) => describe(h, me));
-    if (!candidates.length) {
-      logger.warn("候选池为空", { round, rarity });
-      return;
+    const list = participants();
+    // 真人先选（阻塞），AI 跟在后面自动拿，避免 AI 的选择把玩家的界面顶掉。
+    for (const target of list) {
+      if (!run.claimRound(target, round)) continue;
+      const isMe = target === game.me;
+      const excluded = () => new Set([...run.seen, ...run.ownedIds(target)]);
+      // 武将本身已有该技能时不该再出现（会变成空抽）。
+      const caster = (h) => !(target.hasSkill && target.hasSkill(h.skill || h.id));
+      const roll = () => pool.candidates(rarity, excluded(), 3, caster).map((h) => describe(h, target));
+
+      let candidates = roll();
+      if (!candidates.length) {
+        logger.warn("候选池为空", { round, rarity, player: target.name });
+        continue;
+      }
+
+      if (!isMe) {
+        // AI：直接取第一个（候选顺序本身是随机的），不弹界面。
+        applyPick(target, candidates[0], round);
+        continue;
+      }
+
+      logger.info("等待选择", { round, rarity, candidates: candidates.map((h) => h.name) });
+      const chosen = await overlay.openSelection({ round, rarity, candidates, onReroll: roll });
+      if (!chosen) {
+        logger.warn("未获得选择结果", { round });
+        continue;
+      }
+      applyPick(target, chosen, round);
     }
-
-    logger.info("等待选择", { round, rarity, candidates: candidates.map((h) => h.name) });
-
-    const chosen = await overlay.openSelection({
-      round,
-      rarity,
-      candidates,
-      onReroll: () => pool.candidates(rarity, excluded(), 3, caster).map((h) => describe(h, me))
-    });
-
-    if (!chosen) {
-      logger.warn("未获得选择结果", { round });
-      return;
-    }
-
-    applyPick(me, chosen, round);
   }
 
   function applyPick(player, hex, round) {
@@ -198,7 +243,7 @@ export function createPackage({ lib, game, ui, get, ai, _status }) {
         const list = pool.candidates(r, new Set([...run.seen, ...run.ownedIds(player)]), 1);
         if (list.length && run.grant(player, list[0]).ok) produced.push(list[0]);
       }
-      game.log(`【${hex.name}】转变为 ${produced.map((h) => h.name).join("、") || "无"}`);
+      if (player === game.me) game.log(`【${hex.name}】转变为 ${produced.map((h) => h.name).join("、") || "无"}`);
       produced.forEach((h) => addSkill(player, h));
       try {
         player.update();
@@ -220,7 +265,7 @@ export function createPackage({ lib, game, ui, get, ai, _status }) {
     } catch (e) {
       logger.warn("刷新武将牌失败", e);
     }
-    game.log(`【${hex.name}】已生效`);
+    if (player === game.me) game.log(`【${hex.name}】已生效`);
   }
 
   function addSkill(player, hex) {
@@ -279,7 +324,6 @@ export function createPackage({ lib, game, ui, get, ai, _status }) {
     },
 
     config: {
-      debug: { name: "调试日志", init: false },
       participantMode: {
         name: "参与者",
         init: "playerOnly",
@@ -288,10 +332,8 @@ export function createPackage({ lib, game, ui, get, ai, _status }) {
     },
 
     package: {
-      intro: "<font color=#c9a84c>无名海斗</font> <font color=#00FFFF>0.1.0</font> — 肉鸽符文 · 海克斯强化",
-      author: "池上寒",
-      diskURL: "https://github.com/ch1shanghan-dev/hai-dou-mod",
-      forumURL: "",
+      // 设置页只留"名字 + 版本号"，其余一律不显示。
+      intro: "<font color=#c9a84c>无名海斗</font> <font color=#00FFFF>0.1.0</font>",
       version: VERSION,
       nopack: true
     },

@@ -65,7 +65,7 @@ export function createOverlay({ doc, win, assetBase, artBase, animate = true, lo
     // 竖直方向先扣掉标题区和底部按钮区，剩余空间才给卡片，避免手机上按钮压住卡片。
     const titleTop = 14;
     const titleH = Math.round(clamp(W * 0.032, 22, 40));
-    const topLimit = titleTop + titleH + 20;
+    const topLimit = titleTop + titleH + 22;
     const bottomLimit = H - 46;
     const availH = Math.max(120, bottomLimit - topLimit);
 
@@ -261,20 +261,7 @@ export function createOverlay({ doc, win, assetBase, artBase, animate = true, lo
     });
     overlay.appendChild(title);
 
-    const sub = div(doc, hint || "选择一项强化 · 点击即确认 · 1/2/3 键亦可");
-    set(sub, {
-      position: "absolute",
-      left: "0",
-      top: `${titleTop + titleH + 2}px`,
-      width: "100%",
-      height: "18px",
-      "line-height": "18px",
-      "text-align": "center",
-      "font-size": "11px",
-      "letter-spacing": "1px",
-      color: "rgba(230,236,246,0.55)"
-    });
-    overlay.appendChild(sub);
+
 
     let resolved = false;
     let rerolled = false;
@@ -330,31 +317,88 @@ export function createOverlay({ doc, win, assetBase, artBase, animate = true, lo
     renderCards(candidates);
 
     if (typeof onReroll === "function") {
-      const btn = div(doc, "重随（本轮 1 次）");
+      const bsize = Math.round(clamp(Math.min(m.W, m.H) * 0.11, 38, 58));
+      const btn = div(doc);
+      btn.setAttribute("data-wdh-reroll", "");
       set(btn, {
         position: "absolute",
         left: "50%",
-        bottom: `${Math.max(8, Math.round(m.H * 0.022))}px`,
+        bottom: `${Math.max(8, Math.round(m.H * 0.025))}px`,
         transform: "translateX(-50%)",
-        height: "34px",
-        "line-height": "32px",
-        padding: "0 18px",
-        "border-radius": "17px",
-        border: "1px solid rgba(233,190,92,0.5)",
-        background: "rgba(20,26,38,0.85)",
-        color: "#e9be5c",
-        "font-size": "12px",
-        "letter-spacing": "1px",
+        width: `${bsize}px`,
+        height: `${bsize}px`,
+        "border-radius": "50%",
+        background: "radial-gradient(circle at 50% 32%, rgba(46,56,74,0.96), rgba(10,14,22,0.96))",
+        border: `1px solid ${meta.color}77`,
+        "box-shadow": `0 0 ${Math.round(bsize * 0.4)}px ${meta.color}33, inset 0 0 ${Math.round(bsize * 0.35)}px rgba(0,0,0,0.65)`,
+        display: "flex",
+        "align-items": "center",
+        "justify-content": "center",
         cursor: "pointer",
-        "z-index": "2"
+        "z-index": "3",
+        transition: "transform 120ms ease, box-shadow 120ms ease"
+      });
+
+      // 环形箭头
+      const NS = "http://www.w3.org/2000/svg";
+      const svg = doc.createElementNS(NS, "svg");
+      const iconSize = Math.round(bsize * 0.46);
+      svg.setAttribute("viewBox", "0 0 24 24");
+      svg.setAttribute("width", String(iconSize));
+      svg.setAttribute("height", String(iconSize));
+      const p1 = doc.createElementNS(NS, "path");
+      p1.setAttribute("d", "M20.5 12a8.5 8.5 0 1 1-2.5-6");
+      p1.setAttribute("fill", "none");
+      p1.setAttribute("stroke", meta.color);
+      p1.setAttribute("stroke-width", "2.1");
+      p1.setAttribute("stroke-linecap", "round");
+      const p2 = doc.createElementNS(NS, "path");
+      p2.setAttribute("d", "M20.5 3.2v5.6h-5.6");
+      p2.setAttribute("fill", "none");
+      p2.setAttribute("stroke", meta.color);
+      p2.setAttribute("stroke-width", "2.1");
+      p2.setAttribute("stroke-linecap", "round");
+      p2.setAttribute("stroke-linejoin", "round");
+      svg.appendChild(p1);
+      svg.appendChild(p2);
+      btn.appendChild(svg);
+
+      // 剩余次数角标
+      const badge = div(doc, "1");
+      set(badge, {
+        position: "absolute",
+        right: `${-Math.round(bsize * 0.08)}px`,
+        top: `${-Math.round(bsize * 0.08)}px`,
+        width: `${Math.round(bsize * 0.4)}px`,
+        height: `${Math.round(bsize * 0.4)}px`,
+        "line-height": `${Math.round(bsize * 0.4)}px`,
+        "border-radius": "50%",
+        background: "rgba(10,14,22,0.98)",
+        border: `1px solid ${meta.color}`,
+        color: meta.color,
+        "font-size": `${Math.round(bsize * 0.24)}px`,
+        "text-align": "center",
+        "box-sizing": "border-box"
+      });
+      btn.appendChild(badge);
+
+      btn.addEventListener("mouseenter", () => {
+        if (resolved || rerolled) return;
+        btn.style.setProperty("transform", "translateX(-50%) scale(1.07)", "important");
+        btn.style.setProperty("box-shadow", `0 0 ${Math.round(bsize * 0.7)}px ${meta.color}66`, "important");
+      });
+      btn.addEventListener("mouseleave", () => {
+        btn.style.setProperty("transform", "translateX(-50%)", "important");
+        btn.style.setProperty("box-shadow", `0 0 ${Math.round(bsize * 0.4)}px ${meta.color}33, inset 0 0 ${Math.round(bsize * 0.35)}px rgba(0,0,0,0.65)`, "important");
       });
       btn.addEventListener("click", () => {
         if (resolved || rerolled) return;
         const next = onReroll();
         if (!Array.isArray(next) || !next.length) return;
         rerolled = true;
-        btn.style.setProperty("opacity", "0.35", "important");
-        btn.style.setProperty("pointer-events", "none", "important");
+        badge.textContent = "0";
+        btn.style.setProperty("opacity", "0.3", "important");
+        btn.style.setProperty("cursor", "default", "important");
         renderCards(next);
       });
       overlay.appendChild(btn);
