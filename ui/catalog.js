@@ -335,22 +335,25 @@ export function createCatalog({ doc, win, assetBase, artBase, logger }) {
       padding: "0 8px",
       "border-radius": "12px",
       border: "1px solid rgba(255,255,255,0.14)",
-      background: "rgba(255,255,255,0.05)",
-      color: "rgba(230,236,246,0.85)",
+      background: "#151b28",
+      color: "#eef3fa",
       "font-size": "12px",
       outline: "none",
       "max-width": `${Math.round(win.innerWidth * 0.2)}px`,
       "box-sizing": "border-box",
       "flex-shrink": "0"
     });
+    // 原生下拉会被系统主题刷成白底白字：option 必须自己给深色底 + 亮字
     const optAll = doc.createElement("option");
     optAll.value = "all";
     optAll.textContent = "全部分包";
+    set(optAll, { color: "#eef3fa", background: "#151b28" });
     sel.appendChild(optAll);
     for (const p of PKG_LIST) {
       const o = doc.createElement("option");
       o.value = p;
       o.textContent = p;
+      set(o, { color: "#eef3fa", background: "#151b28" });
       sel.appendChild(o);
     }
     sel.value = filter.pkg;

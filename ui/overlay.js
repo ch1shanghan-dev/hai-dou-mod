@@ -252,31 +252,34 @@ export function createOverlay({ doc, win, assetBase, artBase, audio = {}, animat
       color: "rgba(214,210,200,0.82)",
       "text-shadow": "0 1px 4px rgba(0,0,0,0.85)",
       "z-index": "2",
-      overflow: "hidden",
-      "padding-right": "2px"
+      "overflow-y": "auto",
+      "overflow-x": "hidden",
+      "overscroll-behavior": "contain",
+      "-webkit-overflow-scrolling": "touch",
+      "padding-right": "6px"
     });
     card.appendChild(text);
 
     // 真实实测兜底：卡框内区高度有限，文字还是溢出就逐级缩字号，直到装下
     try {
+      // 描述可滚动，绝不为"装得下"把字缩到看不清；只在明显偏大时轻缩一档
       let f = descFont;
       let guard = 0;
-      while (text.scrollHeight > text.clientHeight + 1 && f > 9 && guard < 12) {
+      while (text.scrollHeight > text.clientHeight + 1 && f > 12 && guard < 3) {
         f -= 1;
         guard++;
         text.style.setProperty("font-size", `${f}px`, "important");
-        text.style.setProperty("line-height", `${Math.round(f * 1.55)}px`, "important");
       }
-      // 缩到最小还装不下：底部加一层渐隐，避免出现"半行被切"的硬边
+      // 底部渐隐提示还能往下滚
       if (text.scrollHeight > text.clientHeight + 1) {
         const fade = div(doc);
         set(fade, {
           position: "absolute",
           left: `${padX}px`,
-          top: `${descTop + Math.max(24, descH) - 26}px`,
+          top: `${descTop + Math.max(24, descH) - 22}px`,
           width: `${innerW}px`,
-          height: "26px",
-          background: "linear-gradient(180deg, rgba(10,15,24,0) 0%, rgba(10,15,24,0.92) 78%)",
+          height: "22px",
+          background: "linear-gradient(180deg, rgba(10,15,24,0) 0%, rgba(10,15,24,0.88) 80%)",
           "pointer-events": "none",
           "z-index": "3"
         });
@@ -305,8 +308,8 @@ export function createOverlay({ doc, win, assetBase, artBase, audio = {}, animat
       top: "0",
       width: `${m.W}px`,
       height: `${m.H}px`,
-      // 不遮蔽游戏画面：只加一层很轻的暗角，保证文字可读即可
-      background: "radial-gradient(ellipse at 50% 42%, rgba(0,0,0,0.12) 30%, rgba(0,0,0,0.4) 100%)",
+      // 深色底：实机验证过透明底会导致标题与游戏元素叠字、看不清
+      background: "radial-gradient(ellipse at 50% 30%, rgba(14,20,34,0.965), rgba(3,4,9,0.99))",
       "z-index": `${Z_OVERLAY}`,
       "font-family": FONT_UI,
       color: "#eef3fa",

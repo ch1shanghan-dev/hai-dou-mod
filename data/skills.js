@@ -137,5 +137,6 @@ export const SKILL_HEXTECHS = [
   {"id": "SK_gongxin", "skill": "gongxin", "name": "攻心", "rarity": "silver", "art": "shen_lvmeng.jpg", "text": "出牌阶段限一次，你可以观看一名其他角色的手牌，并可以展示其中一张红桃牌，然后将其弃置或置于牌堆顶。"},
   {"id": "SK_relonghun", "skill": "relonghun", "name": "龙魂", "rarity": "gold", "art": "shen_zhaoyun.jpg", "text": "你可以将同花色的一至两张牌按下列规则使用或打出：红桃当【桃】，方块当火【杀】，梅花当【闪】，黑桃当【无懈可击】。若你以此法转化了两张：红色牌，则此牌回复值或伤害值+1；黑色牌，则你弃置当前回合角色一张牌。"},
   {"id": "SK_nzry_jieying", "skill": "nzry_jieying", "name": "结营", "rarity": "silver", "art": "shen_liubei.jpg", "text": "锁定技，你始终处于横置状态；已横置的角色手牌上限+2；结束阶段，你横置一名其他角色，然后令任意已横置的角色各摸一张牌。"},
-  {"id": "SK_xinjuejing", "skill": "xinjuejing", "name": "绝境", "rarity": "gold", "art": "shen_zhaoyun.jpg", "text": "锁定技。①你的手牌上限+2。②当你进入或脱离濒死状态时，你摸一张牌。"}
+  {"id": "SK_xinjuejing", "skill": "xinjuejing", "name": "绝境", "rarity": "gold", "art": "shen_zhaoyun.jpg", "text": "锁定技。①你的手牌上限+2。②当你进入或脱离濒死状态时，你摸一张牌。"},
+  {"id": "SK_qizhi", "skill": "qizhi", "name": "奇制", "rarity": "gold", "art": "wangji.jpg", "text": "当你于回合内使用基本牌或锦囊牌指定目标后，你可以弃置不是此牌目标的一名角色的一张牌。若如此做，其摸一张牌。"},
 ];
