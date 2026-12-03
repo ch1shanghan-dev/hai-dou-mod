@@ -194,7 +194,7 @@ export function createCatalog({ doc, win, assetBase, artBase, logger }) {
     });
 
     // 头部：标题居左、搜索居中、关闭居右，三者绝对定位互不干扰
-    const HEAD_H = 64;
+    const HEAD_H = 44;
     const header = div(doc);
     set(header, {
       position: "absolute",
@@ -313,27 +313,21 @@ export function createCatalog({ doc, win, assetBase, artBase, logger }) {
       });
       filterBar.appendChild(t);
     }
-    root.appendChild(filterBar);
 
-    // 分包筛选：第二行下拉（包太多，chip 排不下）
-    const PKG_H = 38;
-    const pkgBar = div(doc);
-    set(pkgBar, {
-      position: "absolute",
-      left: "0",
-      top: `${HEAD_H + FILTER_H}px`,
-      width: "100%",
-      height: `${PKG_H}px`,
-      display: "flex",
-      "align-items": "center",
-      gap: "8px",
-      padding: "0 20px",
-      "box-sizing": "border-box",
-      "z-index": "3"
+    // 分包：和稀有度同一行（下拉，包太多做 chip 排不下）
+    const pkgSep = div(doc);
+    set(pkgSep, {
+      position: "relative",
+      width: "1px",
+      height: "18px",
+      background: "rgba(255,255,255,0.12)",
+      "margin-left": "6px",
+      "flex-shrink": "0"
     });
+    filterBar.appendChild(pkgSep);
     const label = div(doc, "分包");
-    set(label, { position: "relative", "font-size": "12px", color: "rgba(220,230,240,0.45)" });
-    pkgBar.appendChild(label);
+    set(label, { position: "relative", "font-size": "12px", color: "rgba(220,230,240,0.45)", "flex-shrink": "0" });
+    filterBar.appendChild(label);
     const sel = doc.createElement("select");
     set(sel, {
       position: "relative",
@@ -345,8 +339,9 @@ export function createCatalog({ doc, win, assetBase, artBase, logger }) {
       color: "rgba(230,236,246,0.85)",
       "font-size": "12px",
       outline: "none",
-      "max-width": `${Math.round(win.innerWidth * 0.32)}px`,
-      "box-sizing": "border-box"
+      "max-width": `${Math.round(win.innerWidth * 0.2)}px`,
+      "box-sizing": "border-box",
+      "flex-shrink": "0"
     });
     const optAll = doc.createElement("option");
     optAll.value = "all";
@@ -363,15 +358,15 @@ export function createCatalog({ doc, win, assetBase, artBase, logger }) {
       filter.pkg = sel.value;
       render(items);
     });
-    pkgBar.appendChild(sel);
-    root.appendChild(pkgBar);
+    filterBar.appendChild(sel);
+    root.appendChild(filterBar);
 
     // 内容区
     const body = div(doc);
     set(body, {
       position: "absolute",
       left: "0",
-      top: `${HEAD_H + FILTER_H + PKG_H}px`,
+      top: `${HEAD_H + FILTER_H}px`,
       right: "0",
       bottom: "0",
       "overflow-y": "auto",

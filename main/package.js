@@ -117,6 +117,20 @@ export function createPackage({ lib, game, ui, get, ai, _status }) {
         },
         logger
       });
+      // 图鉴 / 数据榜互斥：打开一个就关掉另一个，避免两层浮层叠在一起
+      if (catalog && statsPanel) {
+        const catOpen = catalog.open.bind(catalog);
+        const statOpen = statsPanel.open.bind(statsPanel);
+        catalog.open = (...args) => {
+          statsPanel.close();
+          return catOpen(...args);
+        };
+        statsPanel.open = (...args) => {
+          catalog.close();
+          return statOpen(...args);
+        };
+      }
+
       effects = fxMod.HDZSheet2 ? fxMod.HDZSheet2.build({ lib, game, get, logger }) : null;
 
       // 十周年UI 会重写全局样式；记一条日志方便定位样式冲突（我们的浮层全部 !important + 挂 documentElement）

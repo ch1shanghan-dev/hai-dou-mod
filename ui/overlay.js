@@ -305,8 +305,8 @@ export function createOverlay({ doc, win, assetBase, artBase, audio = {}, animat
       top: "0",
       width: `${m.W}px`,
       height: `${m.H}px`,
-      background: "radial-gradient(ellipse at 50% 32%, rgba(12,18,30,0.965), rgba(3,4,9,0.99))",
-      "backdrop-filter": "blur(3px)",
+      // 不遮蔽游戏画面：只加一层很轻的暗角，保证文字可读即可
+      background: "radial-gradient(ellipse at 50% 42%, rgba(0,0,0,0.12) 30%, rgba(0,0,0,0.4) 100%)",
       "z-index": `${Z_OVERLAY}`,
       "font-family": FONT_UI,
       color: "#eef3fa",
@@ -328,6 +328,8 @@ export function createOverlay({ doc, win, assetBase, artBase, audio = {}, animat
       "font-family": FONT_TITLE,
       "font-size": `${clamp(m.W * 0.024, 16, 28)}px`,
       "letter-spacing": "6px",
+      opacity: "0",
+      transition: "opacity 240ms ease",
       color: meta.color,
       "text-shadow": `0 0 18px ${meta.color}66`
     });
@@ -345,7 +347,10 @@ export function createOverlay({ doc, win, assetBase, artBase, audio = {}, animat
       "font-family": FONT_UI,
       "font-size": `${clamp(m.W * 0.0115, 11, 14)}px`,
       "letter-spacing": "3px",
-      color: "rgba(200,214,232,0.42)"
+      opacity: "0",
+      transition: "opacity 240ms ease",
+      color: "rgba(230,238,248,0.72)",
+      "text-shadow": "0 2px 8px rgba(0,0,0,0.95)"
     });
     overlay.appendChild(subtitle);
 
@@ -544,6 +549,9 @@ export function createOverlay({ doc, win, assetBase, artBase, audio = {}, animat
           overlay.style.setProperty("pointer-events", "auto", "important");
           overlay.style.setProperty("filter", "none", "important");
         }
+        // 标题与副标题和第一张卡同步显现
+        if (title) title.style.setProperty("opacity", "1", "important");
+        if (subtitle) subtitle.style.setProperty("opacity", "1", "important");
       }, FREEZE_MS);
     });
   }
