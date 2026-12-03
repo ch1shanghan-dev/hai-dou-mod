@@ -3,7 +3,9 @@ const PREFIX = "extension_无名海斗_";
 const DEFAULTS = {
   // 键名必须与 main/package.js 的 config 块一致，否则读不到引擎开关。
   debug: false,
-  participantMode: "playerOnly"
+  participantMode: "playerOnly",
+  grantInterval: "1",
+  netMode: "auto"
 };
 
 export function createConfig(lib, logger) {

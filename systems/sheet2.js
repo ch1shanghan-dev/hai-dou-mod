@@ -197,7 +197,8 @@
 
     // ---------- 8~10. 面包三兄弟（黄金）----------
     // 每回合限一次，你使用对应类型牌后，摸两张牌。
-    function bread(name, type, id) {
+    // 注意：get.type 返回的是 "basic"/"trick"/"equip"，绝不能直接拼进给玩家看的文案里。
+    function bread(name, type, typeLabel, id) {
       skills[id] = {
         trigger: { player: "useCardEffectEnd" },
         forced: true,
@@ -214,15 +215,15 @@
           player.storage.hdzBreadSeen.push(trigger.card);
           player.getStat("triggerSkill")[id] = 1;
           await player.draw(2);
-          log(name, "使用" + type + "牌，摸两张");
+          log(name, "使用" + typeLabel + "牌，摸两张");
         }
       };
       translate[id] = name;
-      translate[id + "_info"] = "每回合限一次，你使用" + type + "牌后，摸两张牌。";
+      translate[id + "_info"] = "每回合限一次，你使用" + typeLabel + "牌后，摸两张牌。";
     }
-    bread("面包和黄油", "basic", "HDZ_BREAD_BUTTER");
-    bread("面包和果酱", "trick", "HDZ_BREAD_JAM");
-    bread("面包和奶酪", "equip", "HDZ_BREAD_CHEESE");
+    bread("面包和黄油", "basic", "基本", "HDZ_BREAD_BUTTER");
+    bread("面包和果酱", "trick", "锦囊", "HDZ_BREAD_JAM");
+    bread("面包和奶酪", "equip", "装备", "HDZ_BREAD_CHEESE");
 
     return { skills, translate };
   }

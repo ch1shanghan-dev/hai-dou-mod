@@ -13,11 +13,11 @@ export const RARITY_META = {
   prismatic: { label: "棱彩", color: "#8ce0ff" }
 };
 
-function rand(rng) {
-  return typeof rng === "function" ? rng() : Math.random();
-}
+
 
 export function createPool(items, rng) {
+  let RNG = rng;
+  const rand = () => (typeof RNG === "function" ? RNG() : Math.random());
   const all = Array.isArray(items) ? items.filter((h) => h && h.id && RARITIES.includes(h.rarity)) : [];
   const byRarity = { silver: [], gold: [], prismatic: [] };
   for (const h of all) byRarity[h.rarity].push(h);
@@ -28,7 +28,7 @@ export function createPool(items, rng) {
     let keys = RARITIES;
     if (round === 2 && prev[0] === "silver") keys = ["gold", "prismatic"];
     const total = keys.reduce((sum, k) => sum + RARITY_WEIGHT[k], 0);
-    let r = rand(rng) * total;
+    let r = rand() * total;
     for (const k of keys) {
       r -= RARITY_WEIGHT[k];
       if (r < 0) return k;
@@ -49,7 +49,7 @@ export function createPool(items, rng) {
     const copy = pool.slice();
     const out = [];
     while (out.length < count && copy.length) {
-      out.push(copy.splice(Math.floor(rand(rng) * copy.length), 1)[0]);
+      out.push(copy.splice(Math.floor(rand() * copy.length), 1)[0]);
     }
     return out;
   }
@@ -57,8 +57,26 @@ export function createPool(items, rng) {
   return {
     size: all.length,
     byRarity,
+    all,
     pickRarity,
+    setRng(fn) {
+      RNG = typeof fn === "function" ? fn : null;
+    },
     candidates,
+    // 不分稀有度，从整池随机取 count 个（质变：混沌 用）。
+    pickAny(count, exclude, keep) {
+      const used = exclude instanceof Set ? exclude : new Set(exclude || []);
+      const alive = (h) => !keep || keep(h);
+      let list = all.filter((h) => !used.has(h.id) && alive(h));
+      if (!list.length) list = all.filter(alive);
+      if (!list.length) list = all.slice();
+      const copy = list.slice();
+      const out = [];
+      while (out.length < count && copy.length) {
+        out.push(copy.splice(Math.floor(rand() * copy.length), 1)[0]);
+      }
+      return out;
+    },
     get(id) {
       return all.find((h) => h.id === id) || null;
     }

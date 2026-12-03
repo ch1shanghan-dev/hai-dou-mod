@@ -5,19 +5,38 @@
  */
 
 import { RARITY_META } from "../core/pool.js";
+import { ensureFont } from "./font.js";
 import { FONT_TITLE, FONT_BODY, FONT_UI, set, div, clamp } from "./theme.js";
 
 const Z_OVERLAY = 2147483000;
 
-export function createOverlay({ doc, win, assetBase, artBase, audio = {}, animate = true, logger }) {
+export function createOverlay({ doc, win, assetBase, artBase, audio = {}, animate = true, volumeScale = 1, logger }) {
   // 音效走 <audio>，短促且可并发；加载失败静默降级。
+  const VOLUME = { select: 0.72, reroll: 0.55, enter: 0.42 };
+  const pool = {};
+  (function preload() {
+    for (const k of Object.keys(audio)) {
+      try {
+        const a = doc.createElement("audio");
+        a.preload = "auto";
+        a.src = audio[k];
+        a.load && a.load();
+        pool[k] = a;
+      } catch (e) {
+        /* 预加载失败就走现建 */
+      }
+    }
+  })();
   function play(kind) {
     const src = audio[kind];
     if (!src) return;
+    const vol = (VOLUME[kind] != null ? VOLUME[kind] : 0.6) * (volumeScale == null ? 1 : volumeScale);
+    if (vol <= 0.001) return;   // 设置为「关闭」
     try {
-      const a = doc.createElement("audio");
-      a.src = src;
-      a.volume = kind === "reroll" ? 0.5 : 0.65;
+      const a = pool[kind] || doc.createElement("audio");
+      if (!pool[kind]) a.src = src;
+      a.volume = Math.min(1, vol);
+      a.currentTime = 0;
       const p = a.play();
       if (p && p.catch) p.catch(() => {});
     } catch (e) {
@@ -30,36 +49,8 @@ export function createOverlay({ doc, win, assetBase, artBase, audio = {}, animat
   // CSS url() 不做自动编码，路径里的中文（扩展目录名）必须自己编码，否则字体/贴图 404
   const url = (p) => encodeURI((assetBase || "") + p);
 
-  // 内置标题字体（马善政毛笔楷书，OFL），随扩展打包，不依赖玩家系统装没装。
-  let fontReady = false;
-  function ensureFont() {
-    if (fontReady) return;
-    fontReady = true;
-    try {
-      const style = doc.createElement("style");
-      style.setAttribute("data-wdh-font", "");
-      style.textContent =
-        '@font-face{font-family:"WDH MaShan";' +
-        `src:url("${url("assets/fonts/mashanzheng.woff2")}") format("woff2");` +
-        "font-weight:400;font-style:normal;font-display:swap;}" +
-        "@keyframes wdhPrismFlow{0%{background-position:0% 50%}100%{background-position:200% 50%}}" +
-        ".wdh-prism-flow{animation:wdhPrismFlow 6s linear infinite}";
-      (doc.head || doc.documentElement).appendChild(style);
-      if (doc.fonts && win.FontFace) {
-        const face = new win.FontFace("WDH MaShan", `url("${url("assets/fonts/mashanzheng.woff2")}") format("woff2")`);
-        face
-          .load()
-          .then((f) => {
-            doc.fonts.add(f);
-            logger.info("标题字体已加载");
-          })
-          .catch((e) => logger.warn("标题字体加载失败，回退到系统楷体", e && e.message));
-      }
-    } catch (e) {
-      logger.warn("字体注入失败", e);
-    }
-  }
-  ensureFont();
+  // 内置标题字体走共享模块，图鉴/数据榜也共用同一份注册
+  ensureFont({ doc, win, assetBase, logger });
 
   // ---------- 选择界面 ----------
   function metrics() {
@@ -128,7 +119,7 @@ export function createOverlay({ doc, win, assetBase, artBase, audio = {}, animat
     // 内区：按卡框可见内框比例收缩
     const padX = Math.round(m.cardW * (m.cardW < 180 ? 0.12 : 0.145));
     const padTop = Math.round(m.cardH * 0.115);
-    const padBottom = Math.round(m.cardH * 0.1);
+    const padBottom = Math.round(m.cardH * 0.145);
     const innerW = m.cardW - padX * 2;
     const innerH = m.cardH - padTop - padBottom;
 
@@ -138,10 +129,12 @@ export function createOverlay({ doc, win, assetBase, artBase, audio = {}, animat
     const nameTop = iconTop + iconBox + Math.round(m.cardH * 0.045);
     const nameH = Math.round(clamp(m.cardH * 0.105, 28, 52));
     const nameFont = Math.round(clamp(m.cardW * 0.128, 18, 42));
-    const descFont = Math.round(clamp(m.cardW * 0.052, 10, 16));
+    const baseDescFont = Math.round(clamp(m.cardW * 0.052, 10, 16));
 
     // 图标位：data-wdh-icon，后续直接把内容替换成 <img src=...>，尺寸与位置不用动。
-    const icon = div(doc, hex.art ? "" : String(hex.name || "?").slice(0, 1));
+    // 注意：没有图标也没有原画时才用名字首字兜底。带 icon/art 时不能留文本，
+    // 否则首字会从图片左上角漏出来（引擎 div 是 inline-block，文本靠左上）。
+    const icon = div(doc);
     icon.setAttribute("data-wdh-icon", hex.id);
     const iconBase = {
       position: "absolute",
@@ -161,7 +154,8 @@ export function createOverlay({ doc, win, assetBase, artBase, audio = {}, animat
       }));
     } else if (hex.art) {
       // 复用技能：武将原画裁正方形 + 四边羽化
-      const src = `${artBase || ""}${hex.art}`;
+      // art 以 assets/ 开头表示本扩展自带的图（内联的池子系武将），否则按引擎武将目录取。
+      const src = /^assets\//.test(hex.art) ? encodeURI((assetBase || "") + hex.art) : `${artBase || ""}${hex.art}`;
       set(icon, Object.assign({}, iconBase, {
         background:
           "radial-gradient(circle at 50% 44%, rgba(10,14,22,0) 32%, rgba(10,14,22,0.42) 68%, rgba(10,14,22,0.82) 100%), " +
@@ -179,6 +173,7 @@ export function createOverlay({ doc, win, assetBase, artBase, audio = {}, animat
         "border-radius": "6px"
       }));
     } else {
+      icon.textContent = String(hex.name || "?").slice(0, 1);
       set(icon, Object.assign({}, iconBase, {
         "line-height": `${iconBox}px`,
         "text-align": "center",
@@ -237,7 +232,11 @@ export function createOverlay({ doc, win, assetBase, artBase, audio = {}, animat
       `0 2px 0 rgba(0,0,0,0.9), 0 0 14px ${ink}aa, 0 0 28px ${ink}55`, "important");
     card.appendChild(name);
 
-    const descTop = nameTop + nameH + Math.round(m.cardH * 0.022);
+    // 文案长度差很多（最短 20 字，最长 120 字），按字数分档缩字号，避免溢出卡框
+    const chars = String(hex.text || "").length;
+    const fit = chars > 150 ? 0.78 : chars > 115 ? 0.85 : chars > 85 ? 0.92 : 1;
+    const descFont = Math.max(9, Math.round(baseDescFont * fit));
+    const descTop = nameTop + nameH + Math.round(m.cardH * 0.018);
     // 底部留出操作条，放这张卡自己的重随按钮
     const descH = m.cardH - padBottom - descTop - 2;
     const text = div(doc, hex.text || "（效果待设计）");
@@ -247,37 +246,67 @@ export function createOverlay({ doc, win, assetBase, artBase, audio = {}, animat
       top: `${descTop}px`,
       width: `${innerW}px`,
       height: `${Math.max(24, descH)}px`,
-      "line-height": `${Math.round(descFont * 1.72)}px`,
+      "line-height": `${Math.round(descFont * (chars > 115 ? 1.62 : 1.72))}px`,
       "font-family": FONT_BODY,
       "font-size": `${descFont}px`,
       color: "rgba(214,210,200,0.82)",
       "text-shadow": "0 1px 4px rgba(0,0,0,0.85)",
       "z-index": "2",
-      "overflow-y": "auto",
-      "overflow-x": "hidden",
+      overflow: "hidden",
       "padding-right": "2px"
     });
     card.appendChild(text);
 
-
+    // 真实实测兜底：卡框内区高度有限，文字还是溢出就逐级缩字号，直到装下
+    try {
+      let f = descFont;
+      let guard = 0;
+      while (text.scrollHeight > text.clientHeight + 1 && f > 9 && guard < 12) {
+        f -= 1;
+        guard++;
+        text.style.setProperty("font-size", `${f}px`, "important");
+        text.style.setProperty("line-height", `${Math.round(f * 1.55)}px`, "important");
+      }
+      // 缩到最小还装不下：底部加一层渐隐，避免出现"半行被切"的硬边
+      if (text.scrollHeight > text.clientHeight + 1) {
+        const fade = div(doc);
+        set(fade, {
+          position: "absolute",
+          left: `${padX}px`,
+          top: `${descTop + Math.max(24, descH) - 26}px`,
+          width: `${innerW}px`,
+          height: "26px",
+          background: "linear-gradient(180deg, rgba(10,15,24,0) 0%, rgba(10,15,24,0.92) 78%)",
+          "pointer-events": "none",
+          "z-index": "3"
+        });
+        card.appendChild(fade);
+      }
+    } catch (e) {
+      /* 量不到就算了，保持原字号 */
+    }
 
     return card;
   }
 
-  function openSelection({ round, rarity, candidates, onRerollOne }) {
+  function openSelection({ round, index, rarity, candidates, onRerollOne }) {
     closeSelection();
     const m = metrics();
     const meta = RARITY_META[rarity] || RARITY_META.silver;
+    // 入场仪式音：界面一出现就播，和 0.7s 冻结同步，冻结结束时正好进高潮
+    play("enter");
 
     overlay = div(doc);
     overlay.setAttribute("data-wdh-overlay", "");
+    overlay.setAttribute("data-wdh-root", "");
     set(overlay, {
       position: "fixed",
       left: "0",
       top: "0",
       width: `${m.W}px`,
       height: `${m.H}px`,
-      background: "radial-gradient(ellipse at 50% 30%, rgba(14,20,34,0.86), rgba(4,6,12,0.95))",
+      background: "radial-gradient(ellipse at 50% 32%, rgba(12,18,30,0.965), rgba(3,4,9,0.99))",
+      "backdrop-filter": "blur(3px)",
       "z-index": `${Z_OVERLAY}`,
       "font-family": FONT_UI,
       color: "#eef3fa",
@@ -287,7 +316,7 @@ export function createOverlay({ doc, win, assetBase, artBase, audio = {}, animat
 
     const titleTop = m.titleTop;
     const titleH = m.titleH;
-    const title = div(doc, `第 ${round} 个符文`);
+    const title = div(doc, `第 ${index || round} 个符文`);
     set(title, {
       position: "absolute",
       left: "0",
@@ -304,7 +333,31 @@ export function createOverlay({ doc, win, assetBase, artBase, audio = {}, animat
     });
     overlay.appendChild(title);
 
+    const subtitle = div(doc, "选择一个符文，本局永久生效");
+    set(subtitle, {
+      position: "absolute",
+      left: "0",
+      top: `${titleTop + titleH + 2}px`,
+      width: "100%",
+      height: "20px",
+      "line-height": "20px",
+      "text-align": "center",
+      "font-family": FONT_UI,
+      "font-size": `${clamp(m.W * 0.0115, 11, 14)}px`,
+      "letter-spacing": "3px",
+      color: "rgba(200,214,232,0.42)"
+    });
+    overlay.appendChild(subtitle);
 
+    // ---------- 入场冻结 ----------
+    // 不加任何遮罩/文字：界面直接出，但整屏先压暗且不响应操作，
+    // 短暂定格后提亮并解锁。这样只是"卡住一下"，不会多出一层界面。
+    const FREEZE_MS = 600;
+    let frozen = true;
+    const revealAt = Date.now() + FREEZE_MS;
+    overlay.style.setProperty("pointer-events", "none", "important");
+    overlay.style.setProperty("filter", "brightness(0.42) saturate(0.75)", "important");
+    overlay.style.setProperty("transition", "filter 220ms ease", "important");
 
     let resolved = false;
     // 每张卡各自只能重随一次：3 张卡上限 3 次。用槽位数组记录，
@@ -333,14 +386,14 @@ export function createOverlay({ doc, win, assetBase, artBase, audio = {}, animat
       const card = buildCard(hex, i, m);
       card.__data = hex;
       card.addEventListener("click", () => {
-        if (resolved) return;
+        if (resolved || frozen) return;
         play("select");
         card.style.setProperty("transform", "translateY(-6px) scale(1.01)", "important");
         card.style.setProperty("filter", "brightness(1.12)", "important");
         finish({ data: hex, card });
       });
       card.addEventListener("mouseenter", () => {
-        if (resolved) return;
+        if (resolved || frozen) return;
         card.style.setProperty("transform", "translateY(-6px)", "important");
         card.style.setProperty("filter", "brightness(1.1) saturate(1.05)", "important");
       });
@@ -359,19 +412,21 @@ export function createOverlay({ doc, win, assetBase, artBase, audio = {}, animat
         rb.setAttribute("data-wdh-reroll-one", "");
         set(rb, {
           position: "absolute",
+          opacity: intro && animate ? "0" : "1",
+          transition: "opacity 220ms ease, transform 120ms ease, filter 120ms ease",
           left: `${Math.round(x + (m.cardW - rbSize) / 2)}px`,
-          top: `${m.topY + m.cardH + 6}px`,
+          top: `${m.topY + m.cardH + 10}px`,
           width: `${rbSize}px`,
           height: `${rbSize}px`,
           display: "flex",
           "align-items": "center",
           "justify-content": "center",
           cursor: "pointer",
-          background: "transparent",
-          border: "none",
+          background: "radial-gradient(circle at 50% 50%, rgba(0,0,0,0.42), rgba(0,0,0,0.18))",
+          border: `1px solid ${meta.color}44`,
+          "border-radius": "50%",
           "z-index": "3",
-          transition: "transform 120ms ease, filter 120ms ease",
-          filter: `drop-shadow(0 0 6px ${meta.color}55)`
+          filter: `drop-shadow(0 0 8px ${meta.color}55)`
         });
         const NS2 = "http://www.w3.org/2000/svg";
         const svg2 = doc.createElementNS(NS2, "svg");
@@ -406,7 +461,7 @@ export function createOverlay({ doc, win, assetBase, artBase, audio = {}, animat
       if (rb) {
         rb.addEventListener("click", (e) => {
           e.stopPropagation();
-          if (resolved || usedSlots[i]) return;
+          if (resolved || frozen || usedSlots[i]) return;
           play("reroll");
           // 排除另外两张 + 这张自己，重随必定换人
           const others = cards
@@ -437,10 +492,14 @@ export function createOverlay({ doc, win, assetBase, artBase, audio = {}, animat
 
       overlay.appendChild(card);
       if (intro && animate) {
+        // 入场动画排在冻结结束之后，冻结期间卡片保持暗着不出现
+        const delay = Math.max(0, revealAt - Date.now()) + 60 + i * 120;
         win.setTimeout(() => {
           card.style.setProperty("opacity", "1", "important");
           card.style.setProperty("transform", "translateY(0) scale(1)", "important");
-        }, 60 + i * 120);
+          // 重随按钮和卡片同时出现，不能比卡面早
+          if (rb) rb.style.setProperty("opacity", "1", "important");
+        }, delay + 60);
       }
       return card;
     };
@@ -477,18 +536,38 @@ export function createOverlay({ doc, win, assetBase, artBase, audio = {}, animat
     doc.documentElement.appendChild(overlay);
 
     return new Promise((resolve) => {
-      pending = { resolve, timer: null, onKey };
-      // 兜底：90 秒无操作自动取第一张，绝不把对局钉死。
-      pending.timer = win.setTimeout(() => {
-        logger.warn("选择超时，自动取第一个候选");
-        if (cards[0]) cards[0].click();
-      }, 90000);
+      pending = { resolve, timer: null, onKey, freeze: null };
+      // 冻结结束才开放交互、才揭开遮罩、才开始 90 秒兜底计时
+      pending.freeze = win.setTimeout(() => {
+        frozen = false;
+        if (overlay) {
+          overlay.style.setProperty("pointer-events", "auto", "important");
+          overlay.style.setProperty("filter", "none", "important");
+        }
+        if (!pending) return;
+        // 兜底：90 秒无操作自动取第一张，绝不把对局钉死。
+        pending.timer = win.setTimeout(() => {
+          logger.warn("选择超时，自动取第一个候选");
+          if (cards[0]) cards[0].click();
+        }, 90000);
+      }, FREEZE_MS);
     });
   }
 
   function closeSelection(silent) {
+    // 入场音有 2 秒，界面关掉就该掐掉，否则会盖住后续操作音
+    try {
+      const e = pool.enter;
+      if (e) {
+        e.pause();
+        e.currentTime = 0;
+      }
+    } catch (err) {
+      /* ignore */
+    }
     if (pending && pending.onKey) win.removeEventListener("keydown", pending.onKey);
     if (pending && pending.timer) win.clearTimeout(pending.timer);
+    if (pending && pending.freeze) win.clearTimeout(pending.freeze);
     if (overlay && overlay.parentNode) overlay.parentNode.removeChild(overlay);
     overlay = null;
     // 关键：把等待中的 Promise 收掉，否则对局会永远停在这里。

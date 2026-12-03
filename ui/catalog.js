@@ -2,6 +2,8 @@
  * 从扩展设置里打开，浏览全部符文。所见即所得：卡面与选择界面同款样式。
  */
 import { RARITY_META } from "../core/pool.js";
+import { PKG_LIST } from "../data/pkg-map.js";
+import { ensureFont } from "./font.js";
 import { FONT_TITLE, FONT_BODY, FONT_UI, metallicText, set, div, clamp, hexA } from "./theme.js";
 
 const Z = 2147483100;
@@ -9,7 +11,7 @@ const Z = 2147483100;
 export function createCatalog({ doc, win, assetBase, artBase, logger }) {
   const url = (p) => encodeURI((assetBase || "") + p);
   let root = null;
-  let filter = { rarity: "all", q: "" };
+  let filter = { rarity: "all", pkg: "all", q: "" };
 
   function close() {
     if (root && root.parentNode) root.parentNode.removeChild(root);
@@ -50,6 +52,8 @@ export function createCatalog({ doc, win, assetBase, artBase, logger }) {
     } else if (item.art) {
       const art = div(doc);
       const artH = Math.round(H * 0.42);
+      // 本扩展自带图（内联的池子系武将）走 assets/，其余走引擎武将目录
+      const src = /^assets\//.test(item.art) ? url(item.art) : encodeURI((artBase || "") + item.art);
       set(art, {
         position: "absolute",
         left: "0",
@@ -58,7 +62,7 @@ export function createCatalog({ doc, win, assetBase, artBase, logger }) {
         height: `${artH}px`,
         background:
           "radial-gradient(circle at 50% 40%, rgba(10,14,22,0) 30%, rgba(10,14,22,0.5) 72%, rgba(10,14,22,0.9) 100%), " +
-          `url("${encodeURI((artBase || "") + item.art)}") center 16%/cover no-repeat`,
+          `url("${src}") center 16%/cover no-repeat`,
         "-webkit-mask-image":
           "linear-gradient(to bottom, #000 0%, #000 70%, transparent 100%)",
         "mask-image": "linear-gradient(to bottom, #000 0%, #000 70%, transparent 100%)",
@@ -114,33 +118,68 @@ export function createCatalog({ doc, win, assetBase, artBase, logger }) {
     return card;
   }
 
+  const PAGE = 60;   // 一次渲染多少张，滚到底再补
+
   function render(items) {
     if (!root) return;
     const body = root.__body;
     body.innerHTML = "";
+    body.scrollTop = 0;
+    if (root.__onScroll) body.removeEventListener("scroll", root.__onScroll);
     const q = filter.q.trim().toLowerCase();
     const list = items.filter((h) => {
       if (filter.rarity !== "all" && h.rarity !== filter.rarity) return false;
+      if (filter.pkg !== "all" && (h.pkg || "其他") !== filter.pkg) return false;
       if (q && !String(h.name || "").toLowerCase().includes(q)) return false;
       return true;
     });
     if (!list.length) {
       const empty = div(doc, "没有匹配的符文");
-      set(empty, { width: "100%", "text-align": "center", "margin-top": "80px", color: "rgba(220,230,240,0.5)" });
+      set(empty, { position: "relative", width: "100%", "text-align": "center", "margin-top": "80px", color: "rgba(220,230,240,0.5)" });
       body.appendChild(empty);
       return;
     }
     const count = div(doc, `共 ${list.length} 个符文`);
-    set(count, { width: "100%", "text-align": "center", height: "20px", "line-height": "20px", "font-size": "12px", color: "rgba(220,230,240,0.5)" });
+    set(count, {
+      position: "relative",
+      flex: "0 0 100%",
+      width: "100%",
+      "text-align": "center",
+      height: "20px",
+      "line-height": "20px",
+      "margin-bottom": "2px",
+      "font-size": "12px",
+      color: "rgba(220,230,240,0.5)"
+    });
     body.appendChild(count);
-    for (const h of list) body.appendChild(buildCard(h));
+
+    // 分批追加：403 条一次性建 DOM 会明显卡顿
+    let shown = 0;
+    const append = () => {
+      const end = Math.min(list.length, shown + PAGE);
+      for (let i = shown; i < end; i++) body.appendChild(buildCard(list[i]));
+      const grew = end > shown;
+      shown = end;
+      return grew;
+    };
+    append();
+    root.__onScroll = () => {
+      if (shown >= list.length) return;
+      if (body.scrollTop + body.clientHeight >= body.scrollHeight - 400) append();
+    };
+    body.addEventListener("scroll", root.__onScroll);
   }
 
   function open(items) {
+    try {
+      ensureFont({ doc, win, assetBase, logger });
+    } catch (e) {}
+
     close();
     const W = win.innerWidth, H = win.innerHeight;
     root = div(doc);
     root.setAttribute("data-wdh-catalog", "");
+    root.setAttribute("data-wdh-root", "");
     set(root, {
       position: "fixed",
       left: "0",
@@ -254,11 +293,16 @@ export function createCatalog({ doc, win, assetBase, artBase, logger }) {
       const t = div(doc, label);
       const active = filter.rarity === key;
       set(t, {
+        // 引擎全局 div{position:absolute}：不写 relative 的话四个按钮会全部叠在原点。
+        position: "relative",
         padding: "4px 14px",
         "border-radius": "14px",
         cursor: "pointer",
         "font-size": "12px",
+        "line-height": "18px",
+        "white-space": "nowrap",
         "flex-shrink": "0",
+        transition: "none",
         background: active ? "rgba(233,190,92,0.18)" : "rgba(255,255,255,0.05)",
         border: `1px solid ${active ? "rgba(233,190,92,0.6)" : "rgba(255,255,255,0.12)"}`,
         color: active ? "#ffe9a8" : "rgba(230,236,246,0.7)"
@@ -271,12 +315,63 @@ export function createCatalog({ doc, win, assetBase, artBase, logger }) {
     }
     root.appendChild(filterBar);
 
+    // 分包筛选：第二行下拉（包太多，chip 排不下）
+    const PKG_H = 38;
+    const pkgBar = div(doc);
+    set(pkgBar, {
+      position: "absolute",
+      left: "0",
+      top: `${HEAD_H + FILTER_H}px`,
+      width: "100%",
+      height: `${PKG_H}px`,
+      display: "flex",
+      "align-items": "center",
+      gap: "8px",
+      padding: "0 20px",
+      "box-sizing": "border-box",
+      "z-index": "3"
+    });
+    const label = div(doc, "分包");
+    set(label, { position: "relative", "font-size": "12px", color: "rgba(220,230,240,0.45)" });
+    pkgBar.appendChild(label);
+    const sel = doc.createElement("select");
+    set(sel, {
+      position: "relative",
+      height: "24px",
+      padding: "0 8px",
+      "border-radius": "12px",
+      border: "1px solid rgba(255,255,255,0.14)",
+      background: "rgba(255,255,255,0.05)",
+      color: "rgba(230,236,246,0.85)",
+      "font-size": "12px",
+      outline: "none",
+      "max-width": `${Math.round(win.innerWidth * 0.32)}px`,
+      "box-sizing": "border-box"
+    });
+    const optAll = doc.createElement("option");
+    optAll.value = "all";
+    optAll.textContent = "全部分包";
+    sel.appendChild(optAll);
+    for (const p of PKG_LIST) {
+      const o = doc.createElement("option");
+      o.value = p;
+      o.textContent = p;
+      sel.appendChild(o);
+    }
+    sel.value = filter.pkg;
+    sel.addEventListener("change", () => {
+      filter.pkg = sel.value;
+      render(items);
+    });
+    pkgBar.appendChild(sel);
+    root.appendChild(pkgBar);
+
     // 内容区
     const body = div(doc);
     set(body, {
       position: "absolute",
       left: "0",
-      top: "106px",
+      top: `${HEAD_H + FILTER_H + PKG_H}px`,
       right: "0",
       bottom: "0",
       "overflow-y": "auto",
