@@ -454,7 +454,7 @@ export function createOverlay({ doc, win, assetBase, artBase, audio = {}, animat
         card.__rerollBtn = rb;
         // 这个槽位已经重随过：新按钮直接灰掉，不能用
         if (usedSlots[i]) {
-          set(rb, { opacity: "0.22", cursor: "default" });
+          set(rb, { display: "none", "pointer-events": "none" });
         }
       }
 
@@ -472,8 +472,8 @@ export function createOverlay({ doc, win, assetBase, artBase, audio = {}, animat
           // 无论成功与否，这个槽位的重随机会都用掉了。
           usedSlots[i] = true;
           if (!next) {
-            rb.style.setProperty("opacity", "0.22", "important");
-            rb.style.setProperty("cursor", "default", "important");
+            // 这张卡的重随机会用掉了：直接隐去按钮，不再留一个灰图标
+            rb.style.setProperty("display", "none", "important");
             return;
           }
           replaceCard(i, next);
@@ -498,7 +498,7 @@ export function createOverlay({ doc, win, assetBase, artBase, audio = {}, animat
           card.style.setProperty("opacity", "1", "important");
           card.style.setProperty("transform", "translateY(0) scale(1)", "important");
           // 重随按钮和卡片同时出现，不能比卡面早
-          if (rb) rb.style.setProperty("opacity", "1", "important");
+          if (rb && !usedSlots[i]) rb.style.setProperty("opacity", "1", "important");
         }, delay + 60);
       }
       return card;
@@ -537,19 +537,13 @@ export function createOverlay({ doc, win, assetBase, artBase, audio = {}, animat
 
     return new Promise((resolve) => {
       pending = { resolve, timer: null, onKey, freeze: null };
-      // 冻结结束才开放交互、才揭开遮罩、才开始 90 秒兜底计时
+      // 冻结结束才开放交互。不做任何超时自动选择：玩家不走，界面就一直等。
       pending.freeze = win.setTimeout(() => {
         frozen = false;
         if (overlay) {
           overlay.style.setProperty("pointer-events", "auto", "important");
           overlay.style.setProperty("filter", "none", "important");
         }
-        if (!pending) return;
-        // 兜底：90 秒无操作自动取第一张，绝不把对局钉死。
-        pending.timer = win.setTimeout(() => {
-          logger.warn("选择超时，自动取第一个候选");
-          if (cards[0]) cards[0].click();
-        }, 90000);
       }, FREEZE_MS);
     });
   }

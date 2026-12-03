@@ -66,7 +66,6 @@ export const SKILL_HEXTECHS = [
   {"id": "SK_hongyan", "skill": "hongyan", "name": "红颜", "rarity": "silver", "art": "xiaoqiao.jpg", "text": "锁定技，你区域内的黑桃牌和黑桃判定牌均视为红桃。"},
   {"id": "SK_qiaobian", "skill": "qiaobian", "name": "巧变", "rarity": "gold", "art": "zhanghe.jpg", "text": "你可以弃置一张手牌并跳过自己的一个阶段（准备阶段和结束阶段除外）。若你以此法跳过了摸牌阶段，则你可以获得至多两名其他角色的各一张手牌；若你以此法跳过了出牌阶段，则你可以移动场上的一张牌。"},
   {"id": "SK_guidao", "skill": "guidao", "name": "鬼道", "rarity": "silver", "art": "zhangjiao.jpg", "text": "一名角色的判定牌生效前，你可以打出一张黑色牌替换之。"},
-  {"id": "SK_reqizhi", "skill": "reqizhi", "name": "奇制", "rarity": "gold", "art": "re_wangji.jpg", "text": "蓄力技（1/2），出牌阶段每名角色限一次，你可以消耗1点蓄力点令一名角色摸两张牌，然后本阶段你使用基本牌或普通锦囊牌指定目标后，你依次观看本阶段因此摸牌的角色的手牌并弃置其一张牌。"},
   {"id": "SK_huoji", "skill": "huoji", "name": "火计", "rarity": "silver", "art": "sp_zhugeliang.jpg", "text": "你可以将一张红色手牌当作【火攻】使用。"},
   {"id": "SK_tianyi", "skill": "tianyi", "name": "天义", "rarity": "silver", "art": "taishici.jpg", "text": "出牌阶段限一次，你可以和一名其他角色拼点。若你赢，你获得以下技能效果直到回合结束：你使用【杀】没有距离限制；可额外使用一张【杀】；使用【杀】时可额外指定一个目标。若你没赢，你不能使用【杀】直到回合结束。"},
   {"id": "SK_xingshang", "skill": "xingshang", "name": "行殇", "rarity": "silver", "art": "caopi.jpg", "text": "当有角色死亡后，你可以获得该角色的所有牌。"},

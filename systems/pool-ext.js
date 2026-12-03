@@ -1,4 +1,6 @@
 /* 无名海斗 · 内联的池子系技能（自动生成，勿手改）
+ * ★ 必须从 noname 导入 lib/game/get/ui/ai/_status：搬过来的技能函数里大量裸引用这些变量，
+ *   少了 import 就是 "lib is not defined"，进游戏一点技能就崩。
  *
  * 来源：extension/池子魔将/skills/index.js、extension/池子潘璋/skills/index.js
  * 目的：玩家没装这两个扩展时，0.1.1 里对应海克斯也能完整生效。
@@ -6,6 +8,8 @@
  *
  * 共 31 个技能：csh_wanglie、csh_liegong、csh_zhangxingcai_qiangwu、csh_huanxiang、csh_jinghua、csh_xionghuo、csh_juguan、csh_wuwei、csh_ssx_pianzhu、csh_xiantu、csh_yangzhi、csh_jiagiang、csh_chuanfa、csh_xingyou、csh_yumiao、csh_liangwang、csh_chaogong、csh_daxiao、csh_renjin、csh_xiansha、cshex_yaoji、cshex_juedao、csh_wanshi、csh_lieqiong、csh_huangyuan、csh_yetian、csh_xiantu_mod、csh_jiagiang_sha、csh_yinkui、csh_qianniao、csh_zhouyin
  */
+
+import { lib, game, ui, get, ai, _status } from "../../../noname.js";
 
 const SKILLS = {
     "csh_wanglie": {
